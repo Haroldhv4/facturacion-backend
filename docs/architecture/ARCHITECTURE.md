@@ -82,7 +82,21 @@ Los contratos deberán documentarse en `docs/api`.
 
 ## Seguridad
 
-Durante el desarrollo inicial se conserva Spring Security. La autenticación definitiva, usuarios, roles, permisos y selección de empresa serán implementados antes de exponer operaciones empresariales a usuarios finales.
+Spring Security se conserva como base de autenticación y autorización.
+
+La primera iteración incorpora:
+
+- usuarios persistidos en PostgreSQL;
+- email único como identificador de autenticación;
+- contraseñas almacenadas mediante BCrypt;
+- asociación explícita usuario-empresa;
+- modelo inicial de roles y permisos;
+- asociación usuario-sucursal;
+- HTTP Basic para desarrollo inicial.
+
+El endpoint de creación inicial de usuarios permanece abierto durante esta etapa para permitir bootstrap local. Esta excepción deberá eliminarse cuando exista un flujo de administración autenticado.
+
+La autorización multiempresa definitiva deberá derivar el contexto exclusivamente de las asociaciones persistidas del usuario. Un `companyId` enviado por el cliente nunca será suficiente por sí solo para autorizar acceso a datos empresariales.
 
 ## Decisiones relacionadas
 
