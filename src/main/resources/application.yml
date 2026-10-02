@@ -1,0 +1,29 @@
+spring:
+  application:
+    name: facturacion-backend
+
+  profiles:
+    default: local
+
+server:
+  port: 8080
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,flyway
+
+  endpoint:
+    health:
+      show-details: always
+
+  info:
+    env:
+      enabled: true
+
+info:
+  app:
+    name: Facturacion Electronica Backend
+    description: ERP multiempresa y multisucursal para Ecuador
+    version: 0.1.0-SNAPSHOT
