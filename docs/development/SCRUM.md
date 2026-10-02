@@ -28,18 +28,19 @@ Construir la base arquitectónica, empresarial y de seguridad sobre la cual se d
 - [x] Definir estrategia inicial de identificadores
 - [x] Diseñar Company
 - [x] Diseñar Branch
-- [ ] Diseñar User
-- [ ] Diseñar Role
-- [ ] Diseñar Permission
-- [ ] Diseñar relación usuario-empresa
-- [ ] Diseñar relación usuario-sucursal
+- [x] Diseñar User
+- [x] Diseñar Role
+- [x] Diseñar Permission
+- [x] Diseñar relación usuario-empresa
+- [x] Diseñar relación usuario-sucursal
 - [x] Crear migraciones de Company y Branch
 - [x] Crear entidades Company y Branch
 - [x] Crear repositories de Company y Branch
 - [x] Crear service de Company y Branch
 - [x] Crear DTOs de Company y Branch
 - [x] Crear controllers iniciales
-- [ ] Crear pruebas automatizadas de dominio/API
+- [x] Crear primera prueba automatizada de UserService
+- [ ] Completar pruebas automatizadas de dominio/API
 - [x] Documentar convenciones iniciales de API
 - [ ] Preparar contrato completo para frontend
 
@@ -62,6 +63,14 @@ Construir la base arquitectónica, empresarial y de seguridad sobre la cual se d
 - Relación obligatoria con Company.
 - Estado ACTIVE/INACTIVE.
 - Identificador UUID.
+
+### Seguridad y usuarios
+
+- Usuario con email único y contraseña almacenada mediante hash BCrypt.
+- Asociación explícita usuario-empresa mediante `app.user_companies`.
+- Modelo inicial de roles y permisos con tablas `app.roles`, `app.permissions`, `app.user_roles` y `app.role_permissions`.
+- Asociación usuario-sucursal mediante `app.user_branches`, pendiente de exponer en API.
+- Autenticación HTTP Basic respaldada por usuarios persistidos.
 
 ### Base de datos
 
