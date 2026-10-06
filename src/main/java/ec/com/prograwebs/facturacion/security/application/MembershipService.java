@@ -18,11 +18,45 @@ public class MembershipService {
 
     public void assignRole(UUID company,UUID user,String code) {
         UUID actor=access.require(company,"user:manage");
+        grants.lockCompany(company);
+        access.require(company,"user:manage");
         if (!grants.isMember(user,company)) throw new NotFoundException("Member not found");
         UUID role=grants.role(code).orElseThrow(() -> new NotFoundException("Role not found"));
         if (!grants.permissions(actor,company).containsAll(grants.rolePermissions(role)))
             throw new AccessDeniedException("Cannot grant permissions not held by actor");
         grants.assignRole(user,company,role);
         grants.audit(actor,company,"user.role.assign",user);
+    }
+
+    public void removeRole(UUID company,UUID user,String code) {
+        UUID actor=access.require(company,"user:manage");
+        grants.lockCompany(company);
+        // Recheck after lock so concurrent revocation cannot authorize a stale grant.
+        access.require(company,"user:manage");
+        if (!grants.isMember(user,company)) throw new NotFoundException("Member not found");
+        UUID role=grants.role(code).orElseThrow(() -> new NotFoundException("Role not found"));
+        if (code.equals("COMPANY_ADMIN") && grants.isLastAdministrator(user,company))
+            throw new ec.com.prograwebs.facturacion.common.exception.ConflictException("Cannot remove last administrator");
+        grants.removeRole(user,company,role);
+        grants.audit(actor,company,"user.role.remove",user);
+    }
+    public void assignBranch(UUID company,UUID user,UUID branch) {
+        UUID actor=access.require(company,"user:manage");
+        if (!grants.isMember(user,company) || !grants.belongsToCompany(branch,company))
+            throw new NotFoundException("Member or branch not found");
+        grants.assignBranch(user,company,branch);
+        grants.audit(actor,company,"user.branch.assign",user);
+    }
+    @Transactional(readOnly=true)
+    public ec.com.prograwebs.facturacion.common.api.PageResponse<AccessRepository.Member> members(UUID company,int page,int size) {
+        access.require(company,"user:manage");
+        ec.com.prograwebs.facturacion.common.api.PageResponse.validate(page,size);
+        return grants.members(company,page,size);
+    }
+    @Transactional(readOnly=true)
+    public ec.com.prograwebs.facturacion.common.api.PageResponse<AccessRepository.AuditEvent> audit(UUID company,int page,int size) {
+        access.require(company,"user:manage");
+        ec.com.prograwebs.facturacion.common.api.PageResponse.validate(page,size);
+        return grants.auditEvents(company,page,size);
     }
 }

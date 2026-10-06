@@ -1,0 +1,35 @@
+# Modelo de datos vigente
+
+Esquema app, identificadores UUID, timestamps TIMESTAMPTZ y conexión Hibernate en UTC.
+V1–V3 originales conservadas. Nuevas migraciones:
+
+| Migración | Tablas / integridad |
+|---|---|
+| V4 | company_user_roles con FK a user_companies; índice único lower(trim(email)); auth_sessions; refresh_tokens; audit_events |
+| V5 | user_branches.company_id, FK (branch_id,company_id) y (user_id,company_id) |
+| V6 | login_attempts: hash de identidad, contador y expiración |
+
+```mermaid
+erDiagram
+    users ||--o{ user_companies : belongs
+    companies ||--o{ user_companies : members
+    companies ||--o{ branches : owns
+    user_companies ||--o{ company_user_roles : grants
+    roles ||--o{ company_user_roles : template
+    roles ||--o{ role_permissions : permits
+    permissions ||--o{ role_permissions : permission
+    user_companies ||--o{ user_branches : scopes
+    branches ||--o{ user_branches : assigns
+    users ||--o{ auth_sessions : authenticates
+    auth_sessions ||--o{ refresh_tokens : rotates
+    companies ||--o{ audit_events : records
+```
+
+user_roles legacy permanece, sin efecto de autorización. No se migra a privilegios globales.
+IDs de asociaciones JPA: records @Embeddable, Serializable y columnas explícitas.
+V4 rechaza emails equivalentes preexistentes; V5 rechaza membresías inconsistentes.
+No se corrigen esas inconsistencias concediendo permisos o borrando datos automáticamente.
+
+Índices: empresa/código sucursal, membresía por empresa, roles por empresa, sesiones por
+usuario/hash, refresh por sesión, auditoría por empresa/fecha e intentos por expiración.
+Auditoría actual registra actor/empresa/operación/entidad/fecha; diff y sucursal explícita pendientes.

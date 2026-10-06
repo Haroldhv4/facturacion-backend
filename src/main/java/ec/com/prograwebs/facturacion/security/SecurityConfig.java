@@ -19,7 +19,7 @@ import org.springframework.security.web.SecurityFilterChain;
 public class SecurityConfig {
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, SessionRepository sessions,
+    SecurityFilterChain securityFilterChain(HttpSecurity http, SessionRepository sessions, ApiSecurityErrors errors,
             @Value("${app.cors.allowed-origins:}") String origins) throws Exception {
         var cors = new CorsConfiguration();
         cors.setAllowedOrigins(Arrays.stream(origins.split(",")).map(String::trim).filter(s -> !s.isEmpty()).toList());
@@ -34,8 +34,8 @@ public class SecurityConfig {
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .requestCache(c -> c.disable())
             .exceptionHandling(e -> e
-                .authenticationEntryPoint((request,response,ex) -> response.sendError(401))
-                .accessDeniedHandler((request,response,ex) -> response.sendError(403)))
+                .authenticationEntryPoint((request,response,ex) -> errors.write(request,response,401))
+                .accessDeniedHandler((request,response,ex) -> errors.write(request,response,403)))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(
                     "/actuator/health",

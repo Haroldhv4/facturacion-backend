@@ -21,14 +21,20 @@ POST /api/v1/users: `{email,password,fullName,companyId}` requiere user:manage;
 crea usuario miembro sin permisos iniciales.
 PUT /api/v1/companies/{company}/members/{user}/roles: `{roleCode:"COMPANY_ADMIN"}`.
 Solo admite miembros de esa empresa y permisos que el actor ya tenga.
+DELETE en `/api/v1/companies/{company}/members/{user}/roles/{code}` revoca el rol,
+excepto el último administrador activo (409). La autorización se revalida tras el bloqueo.
+PUT en `/api/v1/companies/{company}/members/{user}/branches/{branch}` asigna sucursal
+solo si miembro y sucursal pertenecen a la empresa.
+GET en `/api/v1/companies/{company}/members` y `/audit` requiere user:manage.
+Estos listados y GET de branches usan `{content,page,size,totalElements}`;
+page inicia en 0, size predeterminado 20, máximo 100. Orden estable por email/código/fecha.
 
 Permisos: company:read, branch:read, branch:write, user:manage.
 branch:read autoriza el directorio de sucursales de la empresa. user_branches prepara
-restricciones operativas futuras. Revocación, invitación y recuperación de passwords pendientes.
+restricciones operativas futuras. Invitación y recuperación de passwords pendientes.
 
 ## OpenAPI
 
 GET /v3/api-docs y /swagger-ui/index.html públicos, sin datos empresariales.
 Springdoc 3.1.1 según [compatibilidad oficial](https://springdoc.org/).
-Los errores del filtro de seguridad todavía pueden usar el formato del contenedor:
-pendiente unificación con ApiError antes de aceptación integral.
+Los errores de autenticación y autorización usan el mismo ApiError que los servicios.

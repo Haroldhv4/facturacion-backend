@@ -65,4 +65,45 @@ public class AccessRepository {
     public void assignRole(UUID user,UUID company,UUID role) {
         jdbc.update("INSERT INTO app.company_user_roles(user_id,company_id,role_id) VALUES (?,?,?) ON CONFLICT DO NOTHING",user,company,role);
     }
+
+    public void lockCompany(UUID company) {
+        jdbc.queryForObject("SELECT id FROM app.companies WHERE id=? FOR UPDATE",UUID.class,company);
+    }
+    public boolean isLastAdministrator(UUID user,UUID company) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+            SELECT EXISTS(SELECT 1 FROM app.company_user_roles ur JOIN app.roles r ON r.id=ur.role_id
+            WHERE ur.user_id=? AND ur.company_id=? AND r.code='COMPANY_ADMIN')
+            AND (SELECT count(*) FROM app.company_user_roles ur JOIN app.roles r ON r.id=ur.role_id
+                 JOIN app.users u ON u.id=ur.user_id WHERE ur.company_id=? AND r.code='COMPANY_ADMIN' AND u.status='ACTIVE')<=1
+            """,Boolean.class,user,company,company));
+    }
+    public void removeRole(UUID user,UUID company,UUID role) {
+        jdbc.update("DELETE FROM app.company_user_roles WHERE user_id=? AND company_id=? AND role_id=?",user,company,role);
+    }
+    public boolean belongsToCompany(UUID branch,UUID company) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM app.branches WHERE id=? AND company_id=? AND status='ACTIVE')",
+            Boolean.class,branch,company));
+    }
+    public void assignBranch(UUID user,UUID company,UUID branch) {
+        jdbc.update("INSERT INTO app.user_branches(user_id,company_id,branch_id) VALUES (?,?,?) ON CONFLICT DO NOTHING",user,company,branch);
+    }
+    public record Member(UUID id,String email,String fullName,String status) { }
+    public ec.com.prograwebs.facturacion.common.api.PageResponse<Member> members(UUID company,int page,int size) {
+        var rows=jdbc.query("""
+            SELECT u.id,u.email,u.full_name,u.status FROM app.user_companies uc JOIN app.users u ON u.id=uc.user_id
+            WHERE uc.company_id=? ORDER BY u.email,u.id LIMIT ? OFFSET ?
+            """,(rs,row)->new Member(rs.getObject(1,UUID.class),rs.getString(2),rs.getString(3),rs.getString(4)),company,size,page*size);
+        long count=jdbc.queryForObject("SELECT count(*) FROM app.user_companies WHERE company_id=?",Long.class,company);
+        return new ec.com.prograwebs.facturacion.common.api.PageResponse<>(rows,page,size,count);
+    }
+    public record AuditEvent(UUID id,UUID actorId,String operation,UUID entityId,java.time.OffsetDateTime occurredAt) { }
+    public ec.com.prograwebs.facturacion.common.api.PageResponse<AuditEvent> auditEvents(UUID company,int page,int size) {
+        var rows=jdbc.query("""
+            SELECT id,actor_id,operation,entity_id,occurred_at FROM app.audit_events
+            WHERE company_id=? ORDER BY occurred_at DESC,id LIMIT ? OFFSET ?
+            """,(rs,row)->new AuditEvent(rs.getObject(1,UUID.class),rs.getObject(2,UUID.class),rs.getString(3),
+                rs.getObject(4,UUID.class),rs.getObject(5,java.time.OffsetDateTime.class)),company,size,page*size);
+        long count=jdbc.queryForObject("SELECT count(*) FROM app.audit_events WHERE company_id=?",Long.class,company);
+        return new ec.com.prograwebs.facturacion.common.api.PageResponse<>(rows,page,size,count);
+    }
 }

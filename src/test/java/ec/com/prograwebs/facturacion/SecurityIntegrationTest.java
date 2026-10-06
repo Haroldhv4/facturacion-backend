@@ -189,4 +189,53 @@ class SecurityIntegrationTest extends PostgresTestSupport {
             .header("Authorization",bearer).contentType("application/json").content("{\"roleCode\":\"COMPANY_ADMIN\"}"))
             .andExpect(status().isNotFound());
     }
+
+    @Test void loginAttemptsArePersistedAcrossFailedTransactions() throws Exception {
+        for (int i=0;i<10;i++) {
+            assertThrows(org.springframework.security.authentication.BadCredentialsException.class,
+                () -> tokens.login(user.getEmail(),"wrong-password"));
+        }
+        mvc.perform(post("/api/v1/auth/login").contentType("application/json")
+            .content(json.writeValueAsString(java.util.Map.of("email",user.getEmail(),"password",password))))
+            .andExpect(status().isTooManyRequests());
+        jdbc.update("UPDATE app.login_attempts SET expires_at=CURRENT_TIMESTAMP-INTERVAL '1 second' WHERE identity_hash=?",
+            TokenService.hash(user.getEmail()));
+        assertNotNull(tokens.login(user.getEmail(),password));
+    }
+
+    @Test void unauthorizedErrorsUseApiContract() throws Exception {
+        mvc.perform(get("/api/v1/companies/"+own.getId())).andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.status").value(401)).andExpect(jsonPath("$.timestamp").exists());
+    }
+
+    @Test void lastAdministratorCannotBeRemoved() throws Exception {
+        mvc.perform(delete("/api/v1/companies/"+own.getId()+"/members/"+user.getId()+"/roles/COMPANY_ADMIN")
+            .header("Authorization",bearer)).andExpect(status().isConflict());
+        assertTrue(grants.hasPermission(user.getId(),own.getId(),"user:manage"));
+    }
+
+    @Test void revokedRoleImmediatelyStopsAccess() throws Exception {
+        var other=users.saveAndFlush(new User(UUID.randomUUID()+"@example.test",encoder.encode(password),"Other"));
+        members.saveAndFlush(new UserCompanyAssignment(other.getId(),own.getId()));
+        grants.assignAdministrator(other.getId(),own.getId());
+        mvc.perform(delete("/api/v1/companies/"+own.getId()+"/members/"+user.getId()+"/roles/COMPANY_ADMIN")
+            .header("Authorization",bearer)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/v1/companies/"+own.getId()).header("Authorization",bearer)).andExpect(status().isForbidden());
+    }
+
+    @Test void memberAndAuditListsAreBoundedAndIsolated() throws Exception {
+        mvc.perform(get("/api/v1/companies/"+own.getId()+"/members?size=1").header("Authorization",bearer))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.content.length()").value(1))
+            .andExpect(jsonPath("$.content[0].passwordHash").doesNotExist());
+        mvc.perform(get("/api/v1/companies/"+own.getId()+"/branches?size=101").header("Authorization",bearer))
+            .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/v1/companies/"+foreign.getId()+"/audit").header("Authorization",bearer))
+            .andExpect(status().isNotFound());
+    }
+
+    @Test void apiRejectsForeignBranchAssignment() throws Exception {
+        var branch=branches.saveAndFlush(new Branch(foreign,"001","Other",null));
+        mvc.perform(put("/api/v1/companies/"+own.getId()+"/members/"+user.getId()+"/branches/"+branch.getId())
+            .header("Authorization",bearer)).andExpect(status().isNotFound());
+    }
 }

@@ -21,4 +21,22 @@ public class MembershipController {
     public void assign(@PathVariable UUID company,@PathVariable UUID user,@Valid @RequestBody RoleRequest request) {
         service.assignRole(company,user,request.roleCode());
     }
+    @DeleteMapping("/companies/{company}/members/{user}/roles/{code}") @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void remove(@PathVariable UUID company,@PathVariable UUID user,@PathVariable String code) {
+        service.removeRole(company,user,code);
+    }
+    @PutMapping("/companies/{company}/members/{user}/branches/{branch}") @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void assignBranch(@PathVariable UUID company,@PathVariable UUID user,@PathVariable UUID branch) {
+        service.assignBranch(company,user,branch);
+    }
+    @GetMapping("/companies/{company}/members")
+    public ec.com.prograwebs.facturacion.common.api.PageResponse<AccessRepository.Member> members(@PathVariable UUID company,
+            @RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size) {
+        return service.members(company,page,size);
+    }
+    @GetMapping("/companies/{company}/audit")
+    public ec.com.prograwebs.facturacion.common.api.PageResponse<AccessRepository.AuditEvent> audit(@PathVariable UUID company,
+            @RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size) {
+        return service.audit(company,page,size);
+    }
 }

@@ -1,5 +1,61 @@
 # Scrum
 
+## Replanificación del 2026-10-06
+
+La evidencia histórica se conserva abajo; no equivale a aceptación actual.
+Auditoría: [AUDIT-2026-10-06.md](AUDIT-2026-10-06.md).
+Sprint 1 permanece EN PROGRESO. Los demás sprints están PENDIENTES.
+No se cierra un sprint sin `mvn clean test`, migraciones desde vacío y sus pruebas de aceptación.
+
+### Product Backlog priorizado y objetivos
+
+| Sprint | Objetivo / historias | Criterios de aceptación | Estado |
+|---|---|---|---|
+| 1 correctivo | IDs JPA; identidad; tokens revocables; RBAC contextual; aislamiento; bootstrap seguro | PostgreSQL desechable; login/refresh/logout; anónimo 401; empresa ajena denegada; permiso insuficiente 403; claves persistibles | En progreso |
+| 2 | Administración empresas, sucursales, miembros, roles; auditoría; OpenAPI y errores | Gestión autorizada sin escalamiento; auditoría de actor; contratos consumibles; paginación y CORS probados | Pendiente |
+| 3 | Clientes, proveedores, catálogo, unidades, categorías, impuestos y precios | CRUD por empresa; unicidad contextual; filtros; parámetros tributarios configurables; pruebas negativas | Pendiente |
+| 4 | Almacenes, stock, movimientos, transferencias, ajustes y kardex | Bloqueo/actualización atómica; concurrencia sin stock inconsistente; idempotencia; conciliación kardex | Pendiente |
+| 5 | Órdenes de compra, recepción y costos | Estados válidos; recepción parcial; integración inventario; transacción y duplicados probados | Pendiente |
+| 6 | Cotizaciones, pedidos, ventas y pagos | Conversión trazable; cálculos decimales; pagos parciales/saldos; inventario; concurrencia y reversos | Pendiente |
+| 7 | Comprobantes SRI | Fuentes oficiales vigentes; XML/XSD; clave; firma PKCS12 segura; recepción/autorización; reintentos; artefactos y RIDE | Pendiente |
+| 8 | Reportes, despliegue y aceptación integral | Reportes aislados; Compose backend+DB; documentación desde cero; cobertura; procedimiento reproducible | Pendiente |
+
+### Sprint Backlog correctivo
+
+- [x] Leer repositorio y ejecutar suite inicial (2/2 correctas).
+- [x] Corregir wrapper Windows y verificar clean test.
+- [x] Hacer explícitos IDs embebidos y probar persistencia/igualdad.
+- [x] Sustituir acceso anónimo/Basic por autenticación SPA revocable.
+- [x] Contextualizar permisos y validar pertenencia en servicios.
+- [x] Probar autenticación, autorización, aislamiento y migraciones en PostgreSQL limpio.
+- [x] Documentar decisiones, contratos, resultados y deuda; commit revisable.
+
+### Dependencias y riesgos
+
+No hay aprobación para datos destructivos, gastos, producción ni secretos reales.
+Los roles globales heredados no deben traducirse automáticamente a privilegios en todas las empresas.
+SRI requiere verificación oficial antes de implementar reglas; ninguna regla tributaria está certificada.
+
+### Evidencia del bloque correctivo
+
+- Suite inicial: 2/2. Tras autenticación/aislamiento: 13/13. FKs/concurrencia: 17/17.
+- OpenAPI/contexto: 20/20; cobertura de líneas 290/407 (71,25 %).
+- Límites de login y errores uniformes: 22/22. Ninguna omitida.
+- Imagen Docker construida; aceptación HTTP aislada PASS (bootstrap, creación de empresa,
+  sucursal y usuario, RBAC, aislamiento, refresh/replay y OpenAPI). Script scripts/acceptance.ps1.
+- Administración de roles/sucursales y paginación: suite 26/26, clean test verify exitoso,
+  0 fallos/errores/omitidas, empaquetado JAR correcto (2026-10-06 17:49 America/Guayaquil).
+- Migraciones nuevas V4 (roles contextuales, sesiones, auditoría, email), V5 (FKs de sucursal),
+  V6 (límite persistente de login). V1–V3 conservadas sin cambios.
+- Commits: e1c726e (wrapper/auditoría), 31db771 (identidad/aislamiento).
+
+La aceptación de este bloque no completa los módulos ERP ni SRI; no existe impedimento
+externo para implementar sus componentes locales. Su estado sigue pendiente de desarrollo.
+
+El Sprint correctivo de seguridad queda aceptado en su alcance anterior. El Sprint 1
+histórico y Sprint 2 completo mantienen deuda: auditoría detallada, actualización/baja de
+organización, catálogo administrable de roles y filtros/ordenamientos completos.
+
 ## Sprint 0 - Configuración técnica
 
 Estado: COMPLETADO

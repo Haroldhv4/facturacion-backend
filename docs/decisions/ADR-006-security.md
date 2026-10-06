@@ -45,6 +45,9 @@ automática de permisos. Conservar backup y resolver conflictos antes del despli
 
 ## Consecuencias / deuda
 
-Consulta DB por petición; limpieza periódica de sesiones expiradas pendiente. Falta rate
-limiting distribuido, recuperación de contraseña, MFA, gestión completa del catálogo de
+Consulta DB por petición; limpieza periódica de sesiones expiradas pendiente. Login limita
+a 10 intentos fallidos por identidad en 15 minutos, persistidos en PostgreSQL y compartidos
+entre instancias; éxito reinicia el contador. Se necesita además limitación por IP/proxy
+para ataques distribuidos y controlar el crecimiento de identidades inexistentes.
+Falta recuperación de contraseña, MFA, gestión completa del catálogo de
 roles y pruebas de carga. No se presenta esta primera base como seguridad de producción terminada.

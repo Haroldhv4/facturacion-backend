@@ -1,141 +1,100 @@
 # Facturación Electrónica Backend
 
-Backend del sistema ERP multiempresa y multisucursal para Ecuador.
+ERP multiempresa/multisucursal para Ecuador. **En desarrollo, no listo para producción.**
+Java 25, Spring Boot 4.1.1, Maven 3.9.16, PostgreSQL 18.6, Flyway, JPA y Security.
+Hibernate mantiene ddl-auto=validate. No reescribir migraciones aplicadas.
 
-## Descripción
+## Estado y documentación
 
-Plataforma backend para gestión empresarial y facturación electrónica orientada al mercado ecuatoriano.
-
-El sistema está diseñado desde el inicio como:
-
-- Multiempresa.
-- Multisucursal.
-- Modular.
-- Seguro.
-- Auditable.
-- API REST.
-- Integrable con frontend React.
-- Preparado para integración con servicios de facturación electrónica del SRI.
-
-## Stack
-
-- Java 25
-- Spring Boot 4.1.1
-- Spring Web MVC
-- Spring Data JPA
-- Spring Security
-- Bean Validation
-- PostgreSQL 18
-- Flyway
-- Maven
-- Docker / Docker Compose
-- Actuator
-
-## Arquitectura
-
-La arquitectura está organizada por dominios con separación conceptual entre API, aplicación, dominio e infraestructura.
-
-Documentación:
-
+- [Scrum y Product Backlog](docs/development/SCRUM.md)
+- [Auditoría inicial](docs/development/AUDIT-2026-10-06.md)
 - [Arquitectura](docs/architecture/ARCHITECTURE.md)
-- [Decisiones arquitectónicas](docs/decisions/ADR.md)
-- [Convenciones API](docs/api/API-CONVENTIONS.md)
-- [Seguimiento Scrum](docs/development/SCRUM.md)
+- [Decisión de seguridad](docs/decisions/ADR-006-security.md)
+- [Flujos React y contratos](docs/api/SECURITY-FLOWS.md)
+- [Aceptación reproducible](docs/development/ACCEPTANCE.md)
 
-## Base de datos
+Se corrige la base de organización y seguridad. Los módulos ERP/SRI pendientes no se
+consideran implementados ni aceptados. No existe homologación tributaria.
 
-PostgreSQL es la base de datos principal.
+## Instalación desde cero (PowerShell)
 
-Hibernate utiliza `ddl-auto=validate`. Las modificaciones estructurales se realizan exclusivamente mediante migraciones Flyway ubicadas en:
-
-`src/main/resources/db/migration`
-
-## API inicial
-
-Base URL local:
-
-`http://localhost:8080`
-
-### Actuator
-
-- `GET /actuator/health`
-- `GET /actuator/info`
-
-### Empresas
-
-- `POST /api/v1/companies`
-- `GET /api/v1/companies/{companyId}`
-
-### Sucursales
-
-- `POST /api/v1/companies/{companyId}/branches`
-- `GET /api/v1/companies/{companyId}/branches`
-
-La autenticación y autorización definitiva de las operaciones empresariales se implementarán durante el Sprint 1.
-
-## Desarrollo local
-
-Iniciar PostgreSQL:
+Requisitos: Git, JDK 25, Docker Linux y acceso a Maven Central/Docker Hub.
+Elegir proyecto y puertos nuevos para preservar cualquier instalación existente.
 
 ```powershell
-docker compose up -d
+$env:DB_USERNAME = 'facturacion_user'
+$env:DB_PASSWORD = [System.Net.NetworkCredential]::new('', (Read-Host 'Password DB nuevo' -AsSecureString)).Password
+$env:DB_PORT = '55432'
+$env:APP_PORT = '18080'
+$env:APP_BOOTSTRAP_ENABLED = 'true'
+$env:APP_BOOTSTRAP_EMAIL = 'admin@example.test'
+$env:APP_BOOTSTRAP_NAME = 'Administrador'
+$env:APP_BOOTSTRAP_PASSWORD = [System.Net.NetworkCredential]::new('', (Read-Host 'Password administrador (12 caracteres mínimo)' -AsSecureString)).Password
+docker compose -p facturacion-nueva --profile app up --build -d
+docker compose -p facturacion-nueva --profile app ps
+Invoke-RestMethod http://localhost:18080/actuator/health
 ```
 
-Verificar:
+Tras el primer arranque correcto, retirar bootstrap:
 
 ```powershell
-docker compose ps
+$env:APP_BOOTSTRAP_ENABLED = 'false'
+Remove-Item Env:APP_BOOTSTRAP_PASSWORD
+docker compose -p facturacion-nueva --profile app up -d backend
 ```
 
-Ejecutar el backend:
+No ejecutar `down -v` sobre instalaciones con datos. Cambiar DB_PASSWORD no cambia
+la contraseña de un volumen ya inicializado. Bases existentes requieren backup y revisión
+previa de V4 (emails equivalentes) y V5 (asignaciones sin membresía).
+
+Para Java fuera de Docker, levantar solo postgres y configurar:
 
 ```powershell
+$env:DB_URL = 'jdbc:postgresql://localhost:55432/facturacion_db'
 .\mvnw.cmd spring-boot:run
 ```
 
-Ejecutar pruebas:
+## Pruebas
 
 ```powershell
-.\mvnw.cmd test
+.\mvnw.cmd clean test
+.\mvnw.cmd verify
 ```
 
-## Estado del proyecto
+Testcontainers utiliza PostgreSQL 18.6 desechable; no necesita credenciales locales ni
+utiliza datos de desarrollo. Docker es obligatorio, no se omiten tests si falta.
+Linux: `./mvnw clean test`. Resultados en `target/surefire-reports` y cobertura HTML en
+`target/site/jacoco/index.html`. El Dockerfile empaqueta sin ejecutar tests: ejecutar la
+suite por separado antes de construir/desplegar.
 
-### Sprint 0 — Configuración técnica
+## API
 
-**COMPLETADO**
+Base `/api/v1`. OpenAPI `/v3/api-docs`. Swagger `/swagger-ui/index.html`.
+Authorization: Bearer accessToken.
 
-Se validó el entorno Java/Maven, Spring Boot, PostgreSQL, Docker, Flyway, JPA, Security, Actuator, compilación, pruebas y conexión con PostgreSQL.
+- POST /auth/login, /auth/refresh, /auth/logout.
+- GET /me/companies: empresas y permisos activos.
+- POST /companies; GET /companies/{companyId}.
+- POST y GET /companies/{companyId}/branches.
+- POST /users: miembro nuevo sin permisos iniciales.
+- PUT /companies/{company}/members/{user}/roles: rol contextual.
 
-### Sprint 1 — Fundaciones del backend
+Bootstrap crea solo la primera identidad. Al crear su empresa recibe COMPANY_ADMIN.
+Usuarios existentes no reciben privilegios contextuales automáticamente.
 
-**EN PROGRESO**
+## Variables
 
-Actualmente se está implementando la primera base empresarial:
+| Variable | Uso / predeterminado |
+|---|---|
+| DB_URL | JDBC; localhost:5432/facturacion_db; Compose usa postgres |
+| DB_USERNAME / DB_PASSWORD | Obligatorias, sin secretos por defecto |
+| DB_NAME | Compose: facturacion_db |
+| DB_PORT | Puerto local PostgreSQL: 5432 |
+| APP_PORT | Puerto local backend Compose: 8080 |
+| APP_CORS_ALLOWED_ORIGINS | Orígenes exactos separados por coma; vacío |
+| APP_BOOTSTRAP_ENABLED | false; solo una vez, sin usuarios existentes |
+| APP_BOOTSTRAP_EMAIL / NAME / PASSWORD | Identidad inicial; retirar password después |
 
-- Company.
-- Branch.
-- UUID.
-- Migraciones Flyway.
-- Repositories.
-- Services.
-- DTOs.
-- Controllers.
-- Manejo inicial de errores.
-- Convenciones API.
-
-Pendientes principales:
-
-- Usuarios.
-- Roles.
-- Permisos.
-- Relaciones usuario-empresa/sucursal.
-- Aislamiento empresarial basado en identidad autenticada.
-- Pruebas automatizadas de los casos de uso.
-- Contrato completo para frontend.
-
-## Regla de desarrollo
-
-No realizar cambios estructurales de base de datos directamente en PostgreSQL. Todo cambio debe existir primero como migración Flyway versionada.
-
-No utilizar credenciales generadas por defecto de Spring Security en producción.
+Producción pendiente: TLS, secretos administrados, backup/restauración, límites de intentos,
+monitoreo, gestión completa de identidades y aceptación ERP/SRI.
+No almacenar certificados, passwords ni tokens en Git o logs.

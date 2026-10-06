@@ -25,8 +25,11 @@ public class TokenService {
     private final PasswordEncoder encoder;
     private final SecureRandom random = new SecureRandom();
     private final String dummyHash;
-    public TokenService(UserRepository users, SessionRepository sessions, PasswordEncoder encoder) {
+    private final ec.com.prograwebs.facturacion.security.infrastructure.LoginAttemptRepository attempts;
+    public TokenService(UserRepository users, SessionRepository sessions, PasswordEncoder encoder,
+                        ec.com.prograwebs.facturacion.security.infrastructure.LoginAttemptRepository attempts) {
         this.users=users; this.sessions=sessions; this.encoder=encoder;
+        this.attempts=attempts;
         this.dummyHash=encoder.encode(UUID.randomUUID().toString());
     }
     public record Tokens(String accessToken, String refreshToken, String tokenType, long expiresIn) {
@@ -34,9 +37,13 @@ public class TokenService {
     }
     @Transactional
     public Tokens login(String email, String password) {
-        var user = users.findByEmailIgnoreCase(email.trim().toLowerCase(Locale.ROOT));
+        String normalized=email.trim().toLowerCase(Locale.ROOT);
+        String identity=hash(normalized);
+        if (attempts.record(identity)>10) throw new ec.com.prograwebs.facturacion.common.exception.TooManyAttemptsException();
+        var user = users.findByEmailIgnoreCase(normalized);
         boolean matches=encoder.matches(password, user.map(u -> u.getPasswordHash()).orElse(dummyHash));
         if (!matches || user.isEmpty() || user.get().getStatus()!=UserStatus.ACTIVE) throw invalid();
+        attempts.clear(identity);
         return issue(user.get().getId());
     }
     public Tokens issue(UUID user) {

@@ -17,6 +17,11 @@ import java.util.stream.Collectors;
 @RestControllerAdvice
 public class ApiExceptionHandler {
 
+    @ExceptionHandler(ec.com.prograwebs.facturacion.common.exception.TooManyAttemptsException.class)
+    ResponseEntity<ApiError> handleLimit(Exception ex,HttpServletRequest request) {
+        return response(HttpStatus.TOO_MANY_REQUESTS,"Too many attempts; retry later",request,null);
+    }
+
     @ExceptionHandler(org.springframework.security.core.AuthenticationException.class)
     ResponseEntity<ApiError> handleAuthentication(Exception ex, HttpServletRequest request) {
         return response(HttpStatus.UNAUTHORIZED,"Invalid credentials",request,null);

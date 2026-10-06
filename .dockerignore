@@ -1,0 +1,7 @@
+.git
+.env*
+target
+*.log
+*.p12
+*.pfx
+docs

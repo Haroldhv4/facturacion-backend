@@ -42,7 +42,8 @@ public class CompanyController {
     }
 
     @GetMapping("/{companyId}/branches")
-    public List<BranchResponse> listBranches(@PathVariable UUID companyId) {
-        return companyService.listBranches(companyId);
+    public ec.com.prograwebs.facturacion.common.api.PageResponse<BranchResponse> listBranches(@PathVariable UUID companyId,
+            @RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size) {
+        return companyService.listBranches(companyId,page,size);
     }
 }

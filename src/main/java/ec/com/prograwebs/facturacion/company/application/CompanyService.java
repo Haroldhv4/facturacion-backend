@@ -76,12 +76,14 @@ public class CompanyService {
     }
 
     @Transactional(readOnly = true)
-    public List<BranchResponse> listBranches(UUID companyId) {
+    public ec.com.prograwebs.facturacion.common.api.PageResponse<BranchResponse> listBranches(UUID companyId,int page,int size) {
         access.require(companyId,"branch:read");
+        ec.com.prograwebs.facturacion.common.api.PageResponse.validate(page,size);
         findCompany(companyId);
-        return branchRepository.findAllByCompanyIdOrderByCode(companyId).stream()
-                .map(BranchResponse::from)
-                .toList();
+        var result=branchRepository.findAllByCompanyId(companyId,org.springframework.data.domain.PageRequest.of(page,size,
+            org.springframework.data.domain.Sort.by("code","id")));
+        return new ec.com.prograwebs.facturacion.common.api.PageResponse<>(result.map(BranchResponse::from).getContent(),
+            page,size,result.getTotalElements());
     }
 
     private Company findCompany(UUID companyId) {
