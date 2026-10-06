@@ -43,4 +43,6 @@ Las validaciones deberán identificar los campos inválidos cuando corresponda.
 
 ## Seguridad
 
-Nunca se devolverán contraseñas, secretos, tokens ni credenciales en respuestas.
+Nunca se devolverán contraseñas, hashes ni secretos. Los tokens solo se entregan en
+respuestas explícitas de autenticación/renovación, con Cache-Control sin almacenamiento.
+Ver [flujos de seguridad](SECURITY-FLOWS.md).

@@ -1,5 +1,14 @@
 # Arquitectura del Backend
 
+## Actualización 2026-10-06
+
+La sección histórica de seguridad al final de este documento queda sustituida por
+[ADR-006](../decisions/ADR-006-security.md). HTTP Basic y acceso anónimo empresarial
+se han retirado. Sesiones opacas revocables, permisos contextualizados y comprobación
+de membresía en servicios. Ningún companyId de cliente autoriza por sí mismo.
+Las pruebas se ejecutan contra PostgreSQL desechable con Testcontainers.
+El estado de módulos pendientes se registra en Scrum, no en declaraciones de intención.
+
 ## Objetivo
 
 Backend ERP multiempresa y multisucursal para Ecuador, organizado por dominios funcionales y con separación clara entre API, aplicación, dominio e infraestructura.

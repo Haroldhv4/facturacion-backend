@@ -45,7 +45,7 @@ public class User {
     }
 
     public User(String email, String passwordHash, String fullName) {
-        this.email = email.trim().toLowerCase();
+        this.email = email.trim().toLowerCase(java.util.Locale.ROOT);
         this.passwordHash = passwordHash;
         this.fullName = fullName.trim();
         this.status = UserStatus.ACTIVE;

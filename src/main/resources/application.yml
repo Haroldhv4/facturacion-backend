@@ -2,8 +2,22 @@ spring:
   application:
     name: facturacion-backend
 
-  profiles:
-    default: local
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/facturacion_db}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        default_schema: app
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+    validate-on-migrate: true
 
 server:
   port: 8080
@@ -12,11 +26,11 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,flyway
+        include: health
 
   endpoint:
     health:
-      show-details: always
+      show-details: never
 
   info:
     env:

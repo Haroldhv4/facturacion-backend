@@ -1,6 +1,8 @@
 package ec.com.prograwebs.facturacion.security.domain;
 
 import jakarta.persistence.EmbeddedId;
+import jakarta.persistence.Embeddable;
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
 
@@ -25,6 +27,9 @@ public class UserCompanyAssignment {
         return id;
     }
 
-    public record UserCompanyId(UUID userId, UUID companyId) implements Serializable {
+    @Embeddable
+    public record UserCompanyId(
+            @Column(name = "user_id", nullable = false) UUID userId,
+            @Column(name = "company_id", nullable = false) UUID companyId) implements Serializable {
     }
 }

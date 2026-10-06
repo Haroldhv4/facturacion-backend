@@ -19,12 +19,15 @@ class UserServiceTest {
     private final CompanyRepository companyRepository = mock(CompanyRepository.class);
     private final UserCompanyRepository userCompanyRepository = mock(UserCompanyRepository.class);
     private final PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
+    private final CompanyAccess access=mock(CompanyAccess.class);
+    private final ec.com.prograwebs.facturacion.security.infrastructure.AccessRepository grants=
+            mock(ec.com.prograwebs.facturacion.security.infrastructure.AccessRepository.class);
 
     private final UserService service = new UserService(
             userRepository,
             companyRepository,
             userCompanyRepository,
-            passwordEncoder
+            passwordEncoder, access, grants
     );
 
     @Test

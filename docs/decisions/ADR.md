@@ -1,5 +1,7 @@
 # Architecture Decision Records
 
+- [ADR-006 — Identidad, sesiones y autorización contextual](ADR-006-security.md)
+
 ## ADR-001 — Arquitectura modular orientada al dominio
 
 **Estado:** Aceptada

@@ -17,6 +17,28 @@ import java.util.stream.Collectors;
 @RestControllerAdvice
 public class ApiExceptionHandler {
 
+    @ExceptionHandler(org.springframework.security.core.AuthenticationException.class)
+    ResponseEntity<ApiError> handleAuthentication(Exception ex, HttpServletRequest request) {
+        return response(HttpStatus.UNAUTHORIZED,"Invalid credentials",request,null);
+    }
+
+    @ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
+    ResponseEntity<ApiError> handleForbidden(Exception ex, HttpServletRequest request) {
+        return response(HttpStatus.FORBIDDEN,"Insufficient permission",request,null);
+    }
+
+    @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
+    ResponseEntity<ApiError> handleIntegrity(Exception ex, HttpServletRequest request) {
+        return response(HttpStatus.CONFLICT,"Operation conflicts with existing data",request,null);
+    }
+
+    @ExceptionHandler({IllegalArgumentException.class,
+        org.springframework.http.converter.HttpMessageNotReadableException.class,
+        org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class})
+    ResponseEntity<ApiError> handleMalformed(Exception ex, HttpServletRequest request) {
+        return response(HttpStatus.BAD_REQUEST,"Invalid request",request,null);
+    }
+
     @ExceptionHandler(NotFoundException.class)
     ResponseEntity<ApiError> handleNotFound(NotFoundException ex, HttpServletRequest request) {
         return response(HttpStatus.NOT_FOUND, ex.getMessage(), request, null);
