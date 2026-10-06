@@ -11,9 +11,9 @@ No se cierra un sprint sin `mvn clean test`, migraciones desde vacío y sus prue
 
 | Sprint | Objetivo / historias | Criterios de aceptación | Estado |
 |---|---|---|---|
-| 1 correctivo | IDs JPA; identidad; tokens revocables; RBAC contextual; aislamiento; bootstrap seguro | PostgreSQL desechable; login/refresh/logout; anónimo 401; empresa ajena denegada; permiso insuficiente 403; claves persistibles | En progreso |
-| 2 | Administración empresas, sucursales, miembros, roles; auditoría; OpenAPI y errores | Gestión autorizada sin escalamiento; auditoría de actor; contratos consumibles; paginación y CORS probados | Pendiente |
-| 3 | Clientes, proveedores, catálogo, unidades, categorías, impuestos y precios | CRUD por empresa; unicidad contextual; filtros; parámetros tributarios configurables; pruebas negativas | Pendiente |
+| 1 correctivo | IDs JPA; identidad; tokens revocables; RBAC contextual; aislamiento; bootstrap seguro | PostgreSQL desechable; login/refresh/logout; anónimo 401; empresa ajena denegada; permiso insuficiente 403; claves persistibles | Aceptado en alcance correctivo |
+| 2 | Administración empresas, sucursales, miembros, roles; auditoría; OpenAPI y errores | Gestión autorizada sin escalamiento; auditoría de actor; contratos consumibles; paginación y CORS probados | Parcial; ver deuda |
+| 3 | Clientes, proveedores, catálogo, unidades, categorías, impuestos y precios | CRUD por empresa; unicidad contextual; filtros; parámetros tributarios configurables; pruebas negativas | Parcial: clientes |
 | 4 | Almacenes, stock, movimientos, transferencias, ajustes y kardex | Bloqueo/actualización atómica; concurrencia sin stock inconsistente; idempotencia; conciliación kardex | Pendiente |
 | 5 | Órdenes de compra, recepción y costos | Estados válidos; recepción parcial; integración inventario; transacción y duplicados probados | Pendiente |
 | 6 | Cotizaciones, pedidos, ventas y pagos | Conversión trazable; cálculos decimales; pagos parciales/saldos; inventario; concurrencia y reversos | Pendiente |
@@ -67,6 +67,16 @@ Productos, proveedores, catálogo tributario e inventario continúan pendientes.
 Evidencia: clean test, 33 pruebas, 0 fallos/errores/omitidas, 2026-10-06 17:53.
 V7__customers.sql validada desde base vacía; 7 pruebas nuevas de clientes.
 Este incremento no cierra Sprint 3 completo.
+
+### Verificación consolidada
+
+2026-10-06 17:57:48 America/Guayaquil: `.\mvnw.cmd clean test verify`, BUILD SUCCESS,
+35 pruebas, 0 fallos, 0 errores, 0 omitidas. Incluye CORS y prevención de escalamiento.
+JaCoCo: 431/552 líneas (78,08 %), 60/112 ramas (53,57 %).
+Compose actual con clientes: aceptación HTTP PASS y limpieza exclusiva del proyecto temporal.
+Informe detallado: [ACCEPTANCE-REPORT-2026-10-06.md](ACCEPTANCE-REPORT-2026-10-06.md).
+Deuda explícita: [TECHNICAL-DEBT.md](TECHNICAL-DEBT.md).
+No se considera finalizado el proyecto integral.
 
 ## Sprint 0 - Configuración técnica
 

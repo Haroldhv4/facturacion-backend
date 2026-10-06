@@ -73,7 +73,9 @@ Los controllers no contienen reglas de negocio. Los services coordinan casos de 
 
 ## Multiempresa
 
-En la primera implementación el contexto empresarial se obtiene de la entidad solicitada y de las relaciones persistidas. Cuando exista autenticación multiempresa, el contexto deberá derivarse exclusivamente de las empresas autorizadas al usuario y no de un identificador enviado por el cliente sin validación.
+El contexto empresarial se valida contra el UUID del usuario autenticado, su membresía
+activa y sus permisos para esa empresa, antes de consultar o modificar datos. Los clientes
+se buscan por id y companyId conjuntamente, incluso si el actor pertenece a varias empresas.
 
 ## Base de datos
 
@@ -93,19 +95,24 @@ Los contratos deberán documentarse en `docs/api`.
 
 Spring Security se conserva como base de autenticación y autorización.
 
-La primera iteración incorpora:
+La implementación vigente incorpora:
 
 - usuarios persistidos en PostgreSQL;
 - email único como identificador de autenticación;
 - contraseñas almacenadas mediante BCrypt;
 - asociación explícita usuario-empresa;
 - modelo inicial de roles y permisos;
-- asociación usuario-sucursal;
-- HTTP Basic para desarrollo inicial.
+- asociación usuario-sucursal con integridad empresarial en PostgreSQL;
+- tokens opacos de acceso/renovación con hashes en DB, rotación y revocación;
+- permisos de roles asignados por empresa y protección contra escalamiento;
+- límites persistentes de login y errores de autenticación uniformes.
 
-El endpoint de creación inicial de usuarios permanece abierto durante esta etapa para permitir bootstrap local. Esta excepción deberá eliminarse cuando exista un flujo de administración autenticado.
+No hay creación anónima de usuarios. Bootstrap es opt-in por configuración, solo en base
+sin usuarios. La administración requiere user:manage dentro de la empresa autorizada.
 
-La autorización multiempresa definitiva deberá derivar el contexto exclusivamente de las asociaciones persistidas del usuario. Un `companyId` enviado por el cliente nunca será suficiente por sí solo para autorizar acceso a datos empresariales.
+Un `companyId` recibido del cliente nunca basta para autorizar datos empresariales.
+El alcance probado es organización y clientes; los dominios futuros requieren sus propias
+consultas contextualizadas y pruebas negativas. Ver DATA-MODEL.md y ADR-006.
 
 ## Decisiones relacionadas
 

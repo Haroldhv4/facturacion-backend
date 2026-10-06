@@ -13,6 +13,8 @@ Hibernate mantiene ddl-auto=validate. No reescribir migraciones aplicadas.
 - [Flujos React y contratos](docs/api/SECURITY-FLOWS.md)
 - [API de clientes](docs/api/CUSTOMERS.md)
 - [Aceptación reproducible](docs/development/ACCEPTANCE.md)
+- [Informe de aceptación parcial y resultados](docs/development/ACCEPTANCE-REPORT-2026-10-06.md)
+- [Deuda técnica y módulos pendientes](docs/development/TECHNICAL-DEBT.md)
 
 Se corrige la base de organización y seguridad. Los módulos ERP/SRI pendientes no se
 consideran implementados ni aceptados. No existe homologación tributaria.
