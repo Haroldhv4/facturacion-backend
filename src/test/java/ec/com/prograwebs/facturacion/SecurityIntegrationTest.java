@@ -238,4 +238,26 @@ class SecurityIntegrationTest extends PostgresTestSupport {
         mvc.perform(put("/api/v1/companies/"+own.getId()+"/members/"+user.getId()+"/branches/"+branch.getId())
             .header("Authorization",bearer)).andExpect(status().isNotFound());
     }
+
+    @Test void corsAllowsOnlyConfiguredOrigin() throws Exception {
+        mvc.perform(options("/api/v1/companies/"+own.getId()).header("Origin","http://localhost:5173")
+            .header("Access-Control-Request-Method","GET").header("Access-Control-Request-Headers","Authorization"))
+            .andExpect(status().isOk()).andExpect(header().string("Access-Control-Allow-Origin","http://localhost:5173"))
+            .andExpect(header().doesNotExist("Access-Control-Allow-Credentials"));
+        mvc.perform(options("/api/v1/companies/"+own.getId()).header("Origin","https://untrusted.example")
+            .header("Access-Control-Request-Method","GET"))
+            .andExpect(status().isForbidden()).andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
+    }
+
+    @Test void managerCannotGrantPermissionsTheyDoNotHold() throws Exception {
+        UUID role=UUID.randomUUID();
+        jdbc.update("INSERT INTO app.roles(id,code,name) VALUES (?,?,?)",role,role.toString(),"Limited manager");
+        jdbc.update("INSERT INTO app.role_permissions(role_id,permission_id) SELECT ?,id FROM app.permissions WHERE code='user:manage'",role);
+        jdbc.update("DELETE FROM app.company_user_roles WHERE user_id=? AND company_id=?",user.getId(),own.getId());
+        grants.assignRole(user.getId(),own.getId(),role);
+        mvc.perform(put("/api/v1/companies/"+own.getId()+"/members/"+user.getId()+"/roles")
+            .header("Authorization",bearer).contentType("application/json").content("{\"roleCode\":\"COMPANY_ADMIN\"}"))
+            .andExpect(status().isForbidden());
+        assertFalse(grants.hasPermission(user.getId(),own.getId(),"company:read"));
+    }
 }
