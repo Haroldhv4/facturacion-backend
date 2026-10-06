@@ -8,6 +8,7 @@ V1–V3 originales conservadas. Nuevas migraciones:
 | V4 | company_user_roles con FK a user_companies; índice único lower(trim(email)); auth_sessions; refresh_tokens; audit_events |
 | V5 | user_branches.company_id, FK (branch_id,company_id) y (user_id,company_id) |
 | V6 | login_attempts: hash de identidad, contador y expiración |
+| V7 | customers: unicidad contextual de identificación, FK a empresa, versión optimista y permisos customer:read/write |
 
 ```mermaid
 erDiagram

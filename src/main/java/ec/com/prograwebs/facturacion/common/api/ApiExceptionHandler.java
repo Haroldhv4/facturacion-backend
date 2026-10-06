@@ -32,7 +32,8 @@ public class ApiExceptionHandler {
         return response(HttpStatus.FORBIDDEN,"Insufficient permission",request,null);
     }
 
-    @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
+    @ExceptionHandler({org.springframework.dao.DataIntegrityViolationException.class,
+        org.springframework.orm.ObjectOptimisticLockingFailureException.class})
     ResponseEntity<ApiError> handleIntegrity(Exception ex, HttpServletRequest request) {
         return response(HttpStatus.CONFLICT,"Operation conflicts with existing data",request,null);
     }

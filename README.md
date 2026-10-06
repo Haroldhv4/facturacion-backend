@@ -11,6 +11,7 @@ Hibernate mantiene ddl-auto=validate. No reescribir migraciones aplicadas.
 - [Arquitectura](docs/architecture/ARCHITECTURE.md)
 - [Decisión de seguridad](docs/decisions/ADR-006-security.md)
 - [Flujos React y contratos](docs/api/SECURITY-FLOWS.md)
+- [API de clientes](docs/api/CUSTOMERS.md)
 - [Aceptación reproducible](docs/development/ACCEPTANCE.md)
 
 Se corrige la base de organización y seguridad. Los módulos ERP/SRI pendientes no se
@@ -78,6 +79,7 @@ Authorization: Bearer accessToken.
 - POST y GET /companies/{companyId}/branches.
 - POST /users: miembro nuevo sin permisos iniciales.
 - PUT /companies/{company}/members/{user}/roles: rol contextual.
+- POST/GET /companies/{company}/customers y GET/PUT /companies/{company}/customers/{id}.
 
 Bootstrap crea solo la primera identidad. Al crear su empresa recibe COMPANY_ADMIN.
 Usuarios existentes no reciben privilegios contextuales automáticamente.

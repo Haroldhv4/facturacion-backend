@@ -56,6 +56,18 @@ El Sprint correctivo de seguridad queda aceptado en su alcance anterior. El Spri
 histórico y Sprint 2 completo mantienen deuda: auditoría detallada, actualización/baja de
 organización, catálogo administrable de roles y filtros/ordenamientos completos.
 
+### Incremento Clientes (Sprint 3, parcial)
+
+Implementado y validado: alta, consulta, modificación y desactivación de clientes,
+identificación configurable, datos de contacto, filtros, paginación, ordenamiento permitido,
+unicidad por empresa y control optimista de actualización.
+Criterios: CRUD autenticado; empresa ajena 404; permiso insuficiente 403; duplicado contextual
+409; actualización obsoleta 409; filtros acotados; Flyway desde vacío; clean test correcto.
+Productos, proveedores, catálogo tributario e inventario continúan pendientes.
+Evidencia: clean test, 33 pruebas, 0 fallos/errores/omitidas, 2026-10-06 17:53.
+V7__customers.sql validada desde base vacía; 7 pruebas nuevas de clientes.
+Este incremento no cierra Sprint 3 completo.
+
 ## Sprint 0 - Configuración técnica
 
 Estado: COMPLETADO
