@@ -5,3 +5,4 @@ target
 *.p12
 *.pfx
 docs
+target-sri-reference

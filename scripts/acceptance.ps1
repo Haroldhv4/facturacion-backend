@@ -39,11 +39,12 @@ try {
     if (!$ready) { throw 'Backend did not become healthy' }
     $session=Request Post '/api/v1/auth/login' @{email=$env:APP_BOOTSTRAP_EMAIL;password=$env:APP_BOOTSTRAP_PASSWORD} $null
     $company=Request Post '/api/v1/companies' @{ruc='1799999999001';legalName='Acceptance company'} $session.accessToken
-    Request Post "/api/v1/companies/$($company.id)/branches" @{code='001';name='Main'} $session.accessToken | Out-Null
+    $branch=Request Post "/api/v1/companies/$($company.id)/branches" @{code='001';name='Main'} $session.accessToken
     $customerBody=@{personType='NATURAL';identificationType='RUC';identification='1799999999003';legalName='Customer';status='ACTIVE';version=0}
     $customer=Request Post "/api/v1/companies/$($company.id)/customers" $customerBody $session.accessToken
     $customerPage=Request Get "/api/v1/companies/$($company.id)/customers?size=1" $null $session.accessToken
     if ($customerPage.totalElements -ne 1) { throw 'Customer pagination failed' }
+    & "$PSScriptRoot/acceptance-erp.ps1" -Base $base -Token $session.accessToken -Company $company.id -Branch $branch.id -Customer $customer.id
     $userPassword=[guid]::NewGuid().ToString('N')
     $user=Request Post '/api/v1/users' @{email='member@example.test';password=$userPassword;fullName='Member';companyId=$company.id} $session.accessToken
     $member=Request Post '/api/v1/auth/login' @{email='member@example.test';password=$userPassword} $null
@@ -60,6 +61,9 @@ try {
     ExpectStatus 401 Get "/api/v1/companies/$($company.id)" $null $rotated.accessToken
     $openapi=Request Get '/v3/api-docs' $null $null
     if (!$openapi.paths.'/api/v1/auth/login') { throw 'Missing OpenAPI login contract' }
+    foreach($path in @('/api/v1/companies/{company}/catalog/products','/api/v1/companies/{company}/documents','/api/v1/companies/{company}/payments/methods','/api/v1/companies/{company}/reports/totals','/api/v1/companies/{company}/sri/invoices','/api/v1/me/sessions')) {
+        if($openapi.paths.PSObject.Properties.Name -notcontains $path){throw "Missing OpenAPI contract: $path"}
+    }
     Write-Output 'PASS: Compose, bootstrap, login, company/branch/user/customer creation, RBAC, isolation, pagination, refresh replay, OpenAPI.'
 } finally {
     if ($project -notmatch '^facturacion-acceptance-[a-f0-9]{12}$') { throw 'Invalid test cleanup target' }
