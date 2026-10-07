@@ -60,12 +60,18 @@ import java.time.OffsetDateTime;
     if(invoice.status().equals("RECEIVED")){repo.transition(company,id,"RECEIVED",null,delay);return repo.get(company,id,false);}
    }
    var reply=gateway.receive(invoice.environment(),repo.artifact(company,id,Artifact.SIGNED));repo.attempt(company,id,"RECEPTION",reply.status(),reply.xml());
-   String state=reply.status().equals("RECIBIDA")?"RECEIVED":"RETRY_PENDING";
-   // DEVUELTA can mean an already registered key; query authorization before treating it as final.
+   String state=receptionState(reply);
    repo.transition(company,id,state,null,Math.min(3600,delay*(1+Math.min(invoice.attempts(),59))));
   }catch(IllegalStateException|IllegalArgumentException e){repo.attempt(company,id,"TRANSPORT","RETRY_PENDING",null);repo.transition(company,id,"RETRY_PENDING",null,Math.min(3600,delay*(1+Math.min(invoice.attempts(),59))));}
   operations.audit(actor,company,invoice.branchId(),"sri.process",id,Map.of("attempt",invoice.attempts()+1));return repo.get(company,id,false);
  }
  private void validateAuthorization(Invoice invoice,String xml){var d=SecureXml.parse(xml);var keys=d.getElementsByTagName("numeroAutorizacion");boolean match=false;for(int i=0;i<keys.getLength();i++)if(keys.item(i).getTextContent().trim().equals(invoice.accessKey()))match=true;if(!match)throw new IllegalArgumentException("Authorization key mismatch");}
+ private String receptionState(SriGateway.Reply reply){
+  if(reply.status().equals("RECIBIDA"))return "RECEIVED";
+  if(!reply.status().equals("DEVUELTA"))return "RETRY_PENDING";
+  var codes=SecureXml.parse(reply.xml()).getElementsByTagName("identificador");boolean registered=false,temporary=false;
+  for(int i=0;i<codes.getLength();i++){String code=codes.item(i).getTextContent().trim();if(Set.of("43","70").contains(code))registered=true;else if(code.equals("50"))temporary=true;else return "REJECTED";}
+  return registered?"RECEIVED":temporary||codes.getLength()==0?"RETRY_PENDING":"REJECTED";
+ }
 }
 

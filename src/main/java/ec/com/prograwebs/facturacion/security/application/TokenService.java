@@ -40,7 +40,7 @@ public class TokenService {
         String normalized=email.trim().toLowerCase(Locale.ROOT);
         String identity=hash(normalized);
         if (attempts.record(identity)>10) throw new ec.com.prograwebs.facturacion.common.exception.TooManyAttemptsException();
-        var user = users.findByEmailIgnoreCase(normalized);
+        var user = users.lockByEmail(normalized);
         boolean matches=encoder.matches(password, user.map(u -> u.getPasswordHash()).orElse(dummyHash));
         if (!matches || user.isEmpty() || user.get().getStatus()!=UserStatus.ACTIVE) throw invalid();
         attempts.clear(identity);

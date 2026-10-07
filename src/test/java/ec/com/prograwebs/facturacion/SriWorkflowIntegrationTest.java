@@ -74,4 +74,7 @@ class SriWorkflowIntegrationTest extends CommercialTestSupport {
   var invoice=sri.issue(company,issue());when(gateway.receive(eq(1),anyString())).thenReturn(new SriGateway.Reply("RECIBIDA","<estado>RECIBIDA</estado>"));sri.process(company,invoice.id());
   when(gateway.authorize(1,invoice.accessKey())).thenReturn(new SriGateway.Reply("AUTORIZADO",authorization("0".repeat(49))));assertEquals("RETRY_PENDING",sri.process(company,invoice.id()).status());
  }
+ @Test void permanentReceptionErrorRejectsWhileRegisteredKeyWaits(){
+  var invoice=sri.issue(company,issue());when(gateway.receive(eq(1),anyString())).thenReturn(new SriGateway.Reply("DEVUELTA","<r><identificador>35</identificador></r>"));assertEquals("REJECTED",sri.process(company,invoice.id()).status());
+ }
 }
