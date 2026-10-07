@@ -1,5 +1,22 @@
 # Scrum
 
+## Continuación autónoma desde c397502
+
+Orden: Productos -> Inventario -> Compras -> Comercial -> Pagos -> SRI -> Reportes ->
+Hardening -> Aceptación. V1–V7 inmutables. Cada incremento requiere clean test verify.
+
+Sprint Productos IMPLEMENTADO Y PROBADO (39 pruebas; clean test verify correcto): categorías/unidades activables; impuestos versionados por
+vigencia sin superposición; producto/servicio, SKU contextual, precio decimal/historial,
+actualización optimista; permisos catalog:read/write. Criterios: integridad contextual,
+RBAC, API validada, precios históricos y regresión previa sin fallos.
+
+## Incrementos verificados de la continuación
+
+- Inventario: almacenes, ajustes, transferencias, kardex, costo promedio y concurrencia; suite integrada 53/53 correcta.
+- Compras y comercial: proveedores, recepciones parciales, cotizaciones, pedidos, ventas y conversiones; suite 53/53 correcta.
+- Pagos: saldos, pagos parciales, reversos, aislamiento e idempotencia; clean test verify 57/57, 0 fallos/errores/omitidas (2026-10-06).
+- SRI y reportes: en desarrollo. Hardening y aceptación integral pendientes. No se declara aceptación final.
+
 ## Replanificación del 2026-10-06
 
 La evidencia histórica se conserva abajo; no equivale a aceptación actual.
@@ -174,3 +191,4 @@ El Sprint 1 se considerará terminado cuando:
 10. El frontend pueda consumir los primeros endpoints.
 
 Los criterios 1, 2, 7, 8 y parte del 9 están en implementación/validación. Los criterios relacionados con usuarios, permisos, aislamiento y contrato final quedan pendientes.
+

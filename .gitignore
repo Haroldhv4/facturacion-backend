@@ -37,3 +37,4 @@ build/
 *.p12
 *.pfx
 target-*.log
+/target-sri-reference/
