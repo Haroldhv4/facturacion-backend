@@ -18,6 +18,18 @@ spring:
   flyway:
     enabled: true
     validate-on-migrate: true
+  servlet:
+    multipart:
+      max-file-size: 1MB
+      max-request-size: 2MB
+
+app:
+  sri:
+    encryption-key: ${SRI_ENCRYPTION_KEY:}
+    network-enabled: ${SRI_NETWORK_ENABLED:false}
+    production-enabled: ${SRI_PRODUCTION_ENABLED:false}
+    worker-enabled: ${SRI_WORKER_ENABLED:false}
+    retry-delay-seconds: ${SRI_RETRY_DELAY_SECONDS:60}
 
 server:
   port: 8080

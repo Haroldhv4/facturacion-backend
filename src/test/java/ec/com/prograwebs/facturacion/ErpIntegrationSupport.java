@@ -27,8 +27,8 @@ public abstract class ErpIntegrationSupport extends PostgresTestSupport {
     @BeforeEach void setupErp(){
         String key=UUID.randomUUID().toString();
         var user=users.saveAndFlush(new User(key+"@example.test",passwords.encode("only-testing-password"),"ERP test"));actor=user.getId();
-        var c=companies.saveAndFlush(new Company(key.substring(0,13),"ERP",null));company=c.getId();
-        foreign=companies.saveAndFlush(new Company(key.substring(14,27),"Other",null)).getId();
+        var c=companies.saveAndFlush(new Company(Long.toString(java.util.concurrent.ThreadLocalRandom.current().nextLong(1_000_000_000L,9_999_999_999L))+"001","ERP",null));company=c.getId();
+        foreign=companies.saveAndFlush(new Company(Long.toString(java.util.concurrent.ThreadLocalRandom.current().nextLong(1_000_000_000L,9_999_999_999L))+"001","Other",null)).getId();
         memberships.saveAndFlush(new UserCompanyAssignment(actor,company));grants.assignAdministrator(actor,company);
         branch=branches.saveAndFlush(new Branch(c,"001","Main",null)).getId();
         secondBranch=branches.saveAndFlush(new Branch(c,"002","Other branch",null)).getId();
@@ -37,3 +37,5 @@ public abstract class ErpIntegrationSupport extends PostgresTestSupport {
     protected void authenticate(){SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(actor,null,List.of()));}
     @AfterEach void clearErp(){SecurityContextHolder.clearContext();}
 }
+
+

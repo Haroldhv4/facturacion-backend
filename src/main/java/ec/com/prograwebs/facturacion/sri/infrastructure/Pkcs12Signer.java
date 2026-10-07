@@ -1,0 +1,51 @@
+package ec.com.prograwebs.facturacion.sri.infrastructure;
+
+import ec.com.prograwebs.facturacion.sri.domain.XmlSigner;
+import java.io.ByteArrayInputStream;
+import java.security.*;
+import java.security.cert.X509Certificate;
+import java.security.interfaces.RSAPublicKey;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.*;
+import javax.xml.crypto.dom.DOMStructure;
+import javax.xml.crypto.dsig.*;
+import javax.xml.crypto.dsig.dom.DOMSignContext;
+import javax.xml.crypto.dsig.spec.*;
+import org.w3c.dom.*;
+import org.springframework.stereotype.Component;
+
+/** Legacy SHA1 is required by SRI ficha 2.34 section 6.8; never used for application secrets. */
+@Component public class Pkcs12Signer implements XmlSigner {
+ private static final String XADES="http://uri.etsi.org/01903/v1.3.2#";
+ @Override public String sign(String xml,byte[] pkcs12,char[] password){
+  try{
+   KeyStore store=KeyStore.getInstance("PKCS12");store.load(new ByteArrayInputStream(pkcs12),password);
+   var aliases=Collections.list(store.aliases()).stream().filter(a->{try{return store.isKeyEntry(a);}catch(Exception e){return false;}}).toList();
+   if(aliases.size()!=1)throw new IllegalArgumentException("Exactly one signing key required");
+   String alias=aliases.getFirst();var cert=(X509Certificate)store.getCertificate(alias);cert.checkValidity();
+   if(!(cert.getPublicKey() instanceof RSAPublicKey rsa)||rsa.getModulus().bitLength()<2048)throw new IllegalArgumentException("RSA 2048 or stronger required");
+   boolean[] usage=cert.getKeyUsage();if(usage!=null&&!usage[0]&&!usage[1])throw new IllegalArgumentException("Certificate cannot sign");
+   var privateKey=(PrivateKey)store.getKey(alias,password);var d=SecureXml.parse(xml);var root=d.getDocumentElement();
+   if(!root.getAttribute("id").equals("comprobante")||d.getElementsByTagNameNS(XMLSignature.XMLNS,"Signature").getLength()!=0)throw new IllegalArgumentException("Unsigned comprobante required");
+   root.setIdAttribute("id",true);
+   var f=XMLSignatureFactory.getInstance("DOM");String suffix=UUID.randomUUID().toString();String signatureId="Signature-"+suffix,propertiesId="Properties-"+suffix,keyId="Certificate-"+suffix,referenceId="Document-"+suffix;
+   var qualifying=d.createElementNS(XADES,"etsi:QualifyingProperties");qualifying.setAttributeNS("http://www.w3.org/2000/xmlns/","xmlns:etsi",XADES);qualifying.setAttribute("Target","#"+signatureId);
+   var properties=element(qualifying,XADES,"etsi:SignedProperties",null);properties.setAttribute("Id",propertiesId);properties.setIdAttribute("Id",true);
+   var signed=element(properties,XADES,"etsi:SignedSignatureProperties",null);element(signed,XADES,"etsi:SigningTime",OffsetDateTime.now(ZoneOffset.UTC).toString());
+   var certificate=element(element(signed,XADES,"etsi:SigningCertificate",null),XADES,"etsi:Cert",null);var digest=element(certificate,XADES,"etsi:CertDigest",null);
+   element(digest,XMLSignature.XMLNS,"ds:DigestMethod",null).setAttribute("Algorithm",DigestMethod.SHA1);
+   element(digest,XMLSignature.XMLNS,"ds:DigestValue",Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-1").digest(cert.getEncoded())));
+   var issuer=element(certificate,XADES,"etsi:IssuerSerial",null);element(issuer,XMLSignature.XMLNS,"ds:X509IssuerName",cert.getIssuerX500Principal().getName());element(issuer,XMLSignature.XMLNS,"ds:X509SerialNumber",cert.getSerialNumber().toString());
+   var format=element(element(properties,XADES,"etsi:SignedDataObjectProperties",null),XADES,"etsi:DataObjectFormat",null);format.setAttribute("ObjectReference","#"+referenceId);element(format,XADES,"etsi:Description","contenido comprobante");element(format,XADES,"etsi:MimeType","text/xml");
+   var digestMethod=f.newDigestMethod(DigestMethod.SHA1,null);
+   var refs=List.of(f.newReference("#"+propertiesId,digestMethod,null,"http://uri.etsi.org/01903#SignedProperties",null),f.newReference("#"+keyId,digestMethod),f.newReference("#comprobante",digestMethod,List.of(f.newTransform(Transform.ENVELOPED,(TransformParameterSpec)null)),null,referenceId));
+   var info=f.newSignedInfo(f.newCanonicalizationMethod(CanonicalizationMethod.INCLUSIVE,(C14NMethodParameterSpec)null),f.newSignatureMethod(SignatureMethod.RSA_SHA1,null),refs);
+   var k=f.getKeyInfoFactory();var keyInfo=k.newKeyInfo(List.of(k.newX509Data(List.of(cert)),k.newKeyValue(cert.getPublicKey())),keyId);
+   var signature=f.newXMLSignature(info,keyInfo,List.of(f.newXMLObject(List.of(new DOMStructure(qualifying)),null,null,null)),signatureId,null);
+   var context=new DOMSignContext(privateKey,root);context.setDefaultNamespacePrefix("ds");context.setIdAttributeNS(properties,null,"Id");signature.sign(context);
+   return SecureXml.serialize(d);
+  }catch(Exception e){throw new IllegalArgumentException("Cannot sign with supplied certificate");}
+ }
+ private static Element element(Element parent,String ns,String name,String text){var e=parent.getOwnerDocument().createElementNS(ns,name);if(text!=null)e.setTextContent(text);parent.appendChild(e);return e;}
+}
