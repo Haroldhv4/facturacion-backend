@@ -1,42 +1,61 @@
-# Deuda y riesgos pendientes — 2026-10-06
+# Deuda técnica y riesgos — 2026-10-07
 
-## Impiden declarar el ERP terminado
-
-- Productos/servicios, categorías, unidades, precios e impuestos configurables.
-- Proveedores, compras/recepción/costos, inventario/almacenes/kardex y concurrencia de stock.
-- Cotizaciones, pedidos, ventas, conversiones, pagos parciales y saldos.
-- Reportes y métricas; SRI ejecutable completo (actualmente solo diseño y fuentes).
-- Administración completa de empresas/sucursales: modificación/estado y filtros avanzados.
-- Administración de catálogo de roles/permisos, invitaciones y membresías de identidades
-  existentes; recuperación de password y ciclo de vida de usuarios.
-- Clientes: múltiples direcciones, reglas por tipo de contribuyente y confirmación oficial.
-- Auditoría de cambios antes/después y sucursal, eventos de seguridad y retención inmutable.
-
-## Endurecimiento antes de producción
-
-- TLS y límites por IP en ingreso; login tiene límite por identidad, pero falta defensa
-  frente a muchas identidades distintas y renovación masiva. Evitar confianza en X-Forwarded-For.
-- Limpieza programada de sesiones y contadores vencidos, retención y observabilidad.
-- Secret manager, separar credenciales de migración y runtime, privilegios mínimos en DB.
-- Backup/restauración probados, políticas de continuidad, métricas, alertas y pruebas de carga.
-- MFA opcional y sesiones visibles/revocación de todas las sesiones por usuario.
-- Cobertura aún parcial: no equivale a prueba de ausencia de vulnerabilidades.
-- La suite usa fixtures PostgreSQL y pruebas HTTP; no hay aún pruebas de aceptación de
-  módulos ausentes ni análisis completo de dependencias/CVE.
-- Algunos DTOs de contexto/administración están definidos en infraestructura; trasladarlos
-  a contratos de aplicación al extender el módulo, sin exponer entidades JPA.
-
-## Migración de instalaciones existentes
-
-Emails equivalentes y asignaciones históricas inválidas pueden impedir V4/V5. Ver
-[preflight](MIGRATION-PREFLIGHT.md). Los roles globales históricos no se convierten
-automáticamente en permisos empresariales. Requieren revisión administrativa explícita.
-La base local original no se actualizó con las nuevas migraciones durante esta intervención.
+Los módulos básicos de catálogo, inventario, compras, comercial, pagos, reportes y factura
+SRI doméstica ya están implementados. Esta lista sustituye el inventario de módulos ausentes
+del informe parcial. No equivale a autorización de operación productiva.
 
 ## Dependencias externas reales
 
-Validación oficial SRI requiere emisor habilitado y certificado válido proporcionado de forma
-segura; datos tributarios reales del emisor y del proveedor de software deben confirmarse.
-No hay credenciales o certificados reales en Git ni envíos a producción.
-Estas dependencias NO bloquean desarrollar los módulos locales pendientes; siguen siendo
-trabajo no realizado, no bloqueos externos.
+- Pruebas oficiales SRI con emisor habilitado, certificado legítimo y datos tributarios reales.
+- Confirmación del régimen del emisor y del RUC del proveedor del software.
+- Aprovisionamiento estable de secretos, TLS, DNS, respaldos y políticas de recuperación.
+- Retención legal/operativa de documentos, auditoría y datos personales; no se borraron datos
+  de instalaciones existentes ni se impuso una política de purga sin decisión del responsable.
+
+## Límites funcionales explícitos
+
+- SRI inicial: factura doméstica con IVA. ICE/IRBPNR, exportación, reembolsos, RIMPE, retenciones,
+  notas de crédito/débito y anulación tributaria requieren adaptadores/reglas adicionales.
+  No se simulan ni se generan documentos silenciosamente incorrectos.
+- Ventas confirmadas y compras recibidas no se cancelan borrando stock/deuda. Las devoluciones
+  y compensaciones tributarias se implementarán con sus documentos específicos.
+- Reportes son operativos: compras representa importe ordenado confirmado y stock es actual.
+  No se implementó contabilidad general, conciliación bancaria ni cierre fiscal.
+- RIDE es HTML imprimible, sin generación PDF del lado servidor; puerto reemplazable.
+- Las direcciones adicionales no sustituyen automáticamente la dirección fiscal del cliente.
+- Roles son plantillas globales inmutables mediante API, asignadas por empresa. No existe edición
+  libre de plantillas globales por clientes; se evita alterar permisos de otras empresas.
+
+## Endurecimiento operativo antes de comercializar
+
+- Configurar límites por IP/volumen en el ingreso. Ya existen límites persistentes de login por
+  identidad, pero no una política distribuida frente a ataques de muchas identidades.
+- MFA y recuperación de contraseña por correo no forman parte de este corte. Cambio de
+  contraseña autenticado, sesiones visibles/revocables e invitaciones con aceptación sí existen.
+- Separar credenciales de migración/runtime en despliegue y aplicar mínimos privilegios.
+- Respaldar y ensayar restauración de DB junto con la clave de cifrado de certificados.
+- Definir retención/limpieza de sesiones vencidas, operation_keys, intentos SRI y auditoría;
+  la implementación conserva historial. Medir crecimiento y planificar particiones/archivado.
+- Medir carga real, latencia y dimensionamiento. Consultas tienen índices, límites y paginación,
+  pero no se realizó una certificación de capacidad para un número determinado de empresas.
+- El procesamiento SRI mantiene bloqueo de una factura durante SOAP; para alto volumen migrar
+  a leases/worker dedicado. Timeouts acotados y reintentos con SKIP LOCKED están implementados.
+- Renovación/rotación de clave maestra requiere reenrolar certificados o una migración segura;
+  no hay consola de rotación automática. No perder la clave externa.
+- Notificaciones por correo, recuperación no autenticada y alertas operativas necesitan un canal
+  confiable adicional; no se enviaron mensajes ni se incorporaron credenciales de un proveedor.
+- Completar revisión independiente de seguridad y dependencias antes de operar datos reales.
+  Una suite verde y cobertura no prueban ausencia de vulnerabilidades.
+
+## Incidente del entorno de pruebas
+
+Una ejecución en Temurin 25.0.4.1 para Windows se interrumpió por EXCEPTION_ACCESS_VIOLATION
+nativo en jvm.dll, hilo G1. La repetición completa pasó 101 pruebas sin cambiar colector, stack,
+ni omitir pruebas. La causa del fallo nativo no está determinada. El diagnóstico local se conserva
+como log ignorado; vigilar recurrencia y validar el JDK de la plataforma de despliegue.
+
+## Migraciones de instalaciones existentes
+
+V1–V7 se conservaron. Hay prueba de actualización V7 -> V16 con datos preservados y validación
+Flyway. Para instalaciones anteriores revisar MIGRATION-PREFLIGHT; inconsistencias históricas
+no se corrigen concediendo permisos o borrando datos automáticamente.

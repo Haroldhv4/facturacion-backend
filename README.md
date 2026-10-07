@@ -13,11 +13,15 @@ Hibernate mantiene ddl-auto=validate. No reescribir migraciones aplicadas.
 - [Flujos React y contratos](docs/api/SECURITY-FLOWS.md)
 - [API de clientes](docs/api/CUSTOMERS.md)
 - [Aceptación reproducible](docs/development/ACCEPTANCE.md)
-- [Informe de aceptación parcial y resultados](docs/development/ACCEPTANCE-REPORT-2026-10-06.md)
+- [Informe de aceptación actualizado y resultados](docs/development/ACCEPTANCE-REPORT-2026-10-07.md)
+- [Despliegue](docs/development/DEPLOYMENT.md)
+- [OpenAPI exportado](docs/api/openapi.json)
 - [Deuda técnica y módulos pendientes](docs/development/TECHNICAL-DEBT.md)
 
-Se corrige la base de organización y seguridad. Los módulos ERP/SRI pendientes no se
-consideran implementados ni aceptados. No existe homologación tributaria.
+Implementados: organización/seguridad, clientes, catálogo, inventario, proveedores,
+compras/recepciones, cotizaciones/pedidos/ventas, pagos, reportes y facturas SRI domésticas
+offline. Ver [flujos operativos](docs/api/ERP-FLOWS.md) y
+[decisión SRI](docs/decisions/ADR-008-sri-offline.md). No existe homologación tributaria.
 
 ## Instalación desde cero (PowerShell)
 
@@ -60,13 +64,13 @@ $env:DB_URL = 'jdbc:postgresql://localhost:55432/facturacion_db'
 ## Pruebas
 
 ```powershell
-.\mvnw.cmd clean test
-.\mvnw.cmd verify
+.\mvnw.cmd clean test verify
+.\scripts\acceptance.ps1
 ```
 
 Testcontainers utiliza PostgreSQL 18.6 desechable; no necesita credenciales locales ni
 utiliza datos de desarrollo. Docker es obligatorio, no se omiten tests si falta.
-Linux: `./mvnw clean test`. Resultados en `target/surefire-reports` y cobertura HTML en
+Linux: `./mvnw clean test verify`. Resultados en `target/surefire-reports` y cobertura HTML en
 `target/site/jacoco/index.html`. El Dockerfile empaqueta sin ejecutar tests: ejecutar la
 suite por separado antes de construir/desplegar.
 
@@ -82,6 +86,10 @@ Authorization: Bearer accessToken.
 - POST /users: miembro nuevo sin permisos iniciales.
 - PUT /companies/{company}/members/{user}/roles: rol contextual.
 - POST/GET /companies/{company}/customers y GET/PUT /companies/{company}/customers/{id}.
+- Catálogo `/companies/{company}/catalog`, inventario `/inventory`, proveedores `/suppliers`.
+- Documentos `/documents`: PURCHASE/QUOTE/ORDER/SALE, confirmación, recepción y conversión.
+- Pagos `/payments`, reportes `/reports`, facturación `/sri`; ver contratos operativos.
+- Sesiones `/me/sessions` y cambio de contraseña `/me/password`.
 
 Bootstrap crea solo la primera identidad. Al crear su empresa recibe COMPANY_ADMIN.
 Usuarios existentes no reciben privilegios contextuales automáticamente.
@@ -98,7 +106,13 @@ Usuarios existentes no reciben privilegios contextuales automáticamente.
 | APP_CORS_ALLOWED_ORIGINS | Orígenes exactos separados por coma; vacío |
 | APP_BOOTSTRAP_ENABLED | false; solo una vez, sin usuarios existentes |
 | APP_BOOTSTRAP_EMAIL / NAME / PASSWORD | Identidad inicial; retirar password después |
+| SRI_ENCRYPTION_KEY | 32 bytes aleatorios en Base64; obligatoria para guardar/usar PKCS12 |
+| SRI_NETWORK_ENABLED | false; habilita llamadas oficiales solo al activarlo |
+| SRI_PRODUCTION_ENABLED | false; barrera adicional de producción |
+| SRI_WORKER_ENABLED | false; procesa reintentos de facturas ya iniciadas |
+| SRI_RETRY_DELAY_SECONDS | 60; espera entre recepción y autorización/reintentos |
 
-Producción pendiente: TLS, secretos administrados, backup/restauración, límites de intentos,
-monitoreo, gestión completa de identidades y aceptación ERP/SRI.
+Producción requiere TLS, secretos administrados, backup/restauración y monitoreo,
+además de pruebas oficiales SRI con datos/certificado del emisor. El adaptador inicial
+solo genera facturas domésticas con IVA explícito; no simula regímenes especiales.
 No almacenar certificados, passwords ni tokens en Git o logs.

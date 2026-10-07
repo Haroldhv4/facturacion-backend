@@ -1,40 +1,134 @@
-# Aceptación reproducible
+# Aceptación reproducible del ERP
 
-Aceptación parcial del bloque correctivo; no entrega integral del ERP.
+Estado técnico y resultados: [informe 2026-10-07](ACCEPTANCE-REPORT-2026-10-07.md).
+La aceptación local no equivale a autorización tributaria del SRI.
 
-## Automatizada
+## Verificación automatizada desde cero
 
-1. Docker Desktop con motor Linux y JDK 25.
-2. En raíz: `.\mvnw.cmd clean test` (Linux: `./mvnw clean test`).
-3. Exigir exit code 0, cero fallos/errores/omitidas en `target/surefire-reports`.
-4. Cobertura: `target/site/jacoco/index.html`. JaCoCo 0.8.14 soporta Java 25:
-   [historial oficial](https://www.jacoco.org/jacoco/trunk/doc/changes.html).
-5. `.\mvnw.cmd verify` debe empaquetar sin omitir pruebas.
+Requisitos: Git, JDK 25, Docker Desktop con motor Linux, PowerShell y acceso a Maven
+Central/Docker Hub. Ejecutar en la raíz del repositorio:
 
-Testcontainers inicia PostgreSQL 18.6 vacío. Flyway aplica todas las migraciones;
-Hibernate valida entidades. No se utilizan credenciales ni datos de desarrollo.
+```powershell
+.\mvnw.cmd clean test verify
+if ($LASTEXITCODE -ne 0) { throw 'Suite fallida' }
+.\scripts\acceptance.ps1
+```
 
-## Manual sobre una instalación nueva
+En Linux la suite se ejecuta con `./mvnw clean test verify`; el recorrido HTTP suministrado
+usa PowerShell (`pwsh -File scripts/acceptance.ps1`). Puertos predeterminados de aceptación:
+18089 para API y 55439 para PostgreSQL; cambiarlos con `-AppPort` y `-DbPort` si están ocupados.
 
-1. Seguir README con proyecto Compose/puertos nuevos; health debe ser UP.
-2. Retirar bootstrap/password del entorno y reiniciar backend.
-3. Abrir Swagger, login con usuario inicial, autorizar con accessToken.
-4. Crear empresa A y consultar /me/companies.
-5. Crear sucursal 001 de A; repetir código: 409.
-6. Crear usuario B en A. Login B, consultar A: 403 (sin permiso).
-7. Como B crear empresa B; recibe administración solo en B.
-8. Como usuario inicial consultar B, listar/crear sucursales y crear usuario en B: 404.
-9. Como usuario inicial asignar COMPANY_ADMIN a B en A; B ahora puede acceder A y B.
-10. Renovar sesión; access anterior: 401. Reusar refresh anterior: 401 y revoca nuevo access.
-11. Login y logout; reutilizar access: 401. Anónimo y HTTP Basic: 401.
-12. Comprobar ausencia de password_hash, certificados y secretos en JSON/logs.
+La suite inicia PostgreSQL 18.6 desechable, aplica V1–V16 y valida Hibernate. Una prueba
+adicional crea otra base en V7, inserta una empresa y aplica V8–V16 conservando los datos.
+Se prueban sesiones, RBAC, empresas, sucursales, documentos, inventario concurrente, pagos,
+numeración/idempotencia SRI, firma sintética, XML/XSD, SOAP simulado y auditoría.
 
-Automatización de este recorrido sobre una instalación desechable:
-`powershell -NoProfile -File scripts/acceptance.ps1`.
-Construye imagen, crea proyecto Compose de nombre aleatorio y elimina solo los recursos
-de ese proyecto al terminar. No usar sus credenciales efímeras para desarrollo.
+El script HTTP crea un proyecto Compose con nombre aleatorio, genera credenciales efímeras,
+construye la imagen y prueba los flujos reales. Elimina únicamente su propio proyecto y
+volumen al terminar. No utiliza ni borra la base local de desarrollo. No envía documentos al SRI.
+Debe mostrar las tres líneas `PASS ERP`, `PASS HARDENING` y `PASS: Compose`.
 
-## Pendiente integral
+Resultados: `target/surefire-reports`, `target/site/jacoco/index.html` y `target/site/jacoco/jacoco.xml`.
+El Dockerfile empaqueta después de la suite; no ejecuta Testcontainers durante la construcción.
 
-Administración completa, auditoría de cambios, paginación, límites de intentos, módulos ERP,
-reportes, SRI real y pruebas oficiales. No se afirma homologación ni autorización SRI.
+## Instalación persistente para revisión manual
+
+Seguir las instrucciones exactas del README con un proyecto y puertos nuevos. Ejemplo:
+
+```powershell
+$env:DB_USERNAME = 'facturacion_user'
+$env:DB_PASSWORD = [System.Net.NetworkCredential]::new('', (Read-Host 'Password DB nuevo' -AsSecureString)).Password
+$env:DB_PORT = '55432'
+$env:APP_PORT = '18080'
+$env:APP_BOOTSTRAP_ENABLED = 'true'
+$env:APP_BOOTSTRAP_EMAIL = 'admin@example.test'
+$env:APP_BOOTSTRAP_NAME = 'Administrador'
+$env:APP_BOOTSTRAP_PASSWORD = [System.Net.NetworkCredential]::new('', (Read-Host 'Password admin de al menos 12 caracteres' -AsSecureString)).Password
+docker compose -p facturacion-revision --profile app up --build -d
+Invoke-RestMethod http://localhost:18080/actuator/health
+$env:APP_BOOTSTRAP_ENABLED = 'false'
+Remove-Item Env:APP_BOOTSTRAP_PASSWORD
+docker compose -p facturacion-revision --profile app up -d backend
+```
+
+Health debe indicar UP. No ejecutar `down -v` en este proyecto si se quieren conservar datos.
+Bootstrap solo crea la primera identidad. Para detener conservando datos:
+`docker compose -p facturacion-revision --profile app down`.
+
+## Recorrido manual paso a paso
+
+1. Abrir http://localhost:18080/swagger-ui/index.html. POST `/api/v1/auth/login` y usar
+   el accessToken en Authorize. El OpenAPI completo también está en `docs/api/openapi.json`.
+2. Crear empresa A, sucursales 001/002 y consultar `/me/companies`. Comprobar que el RUC
+   duplicado y código de sucursal duplicado se rechazan con 409.
+3. Crear usuario operador en A. Iniciar sesión como operador: pertenecer a A sin rol
+   no permite operar sus recursos (403). Como administrador asignar el rol apropiado
+   y la sucursal 001; la sucursal 002 debe permanecer inaccesible para operaciones.
+4. Probar CATALOG_MANAGER, STOCK_MANAGER, PURCHASER, SALES_OPERATOR, CASHIER,
+   SRI_OPERATOR, REPORT_VIEWER y AUDITOR según las tareas, sin otorgar branch:all.
+   COMPANY_ADMIN tiene administración empresarial completa.
+5. Crear empresa B y, con una identidad administradora de ambas, sustituir A por B en
+   URLs de productos, proveedores, documentos, stock, pagos y SRI de A: esperar 404.
+6. Editar empresa/sucursal enviando su versión actual. Repetir versión antigua: 409.
+   Inactivar empresa bloquea datos empresariales; su administrador conserva acceso a
+   `/companies/{id}/settings` y PUT para reactivarla, sin conceder acceso a terceros.
+7. Invitar una identidad existente por email. La identidad destinataria ve `/me/invitations`
+   y acepta por ID. Otra identidad obtiene 404. Aceptar no concede roles automáticamente.
+   Retirar membresía invalida invitaciones; repetir aceptación no restaura acceso.
+8. Crear cliente y proveedor con datos de prueba. Agregar direcciones Billing/Shipping
+   al cliente. Actualizar una dirección con versión antigua: 409. El campo `customer.address`
+   sigue siendo la dirección fiscal usada en snapshots; las adicionales son complementarias.
+9. Crear categoría, unidad y una clasificación tributaria explícita con vigencia. Para
+   datos sintéticos locales puede utilizarse el fixture cero del script; no presupone
+   que una operación real esté gravada a cero. Configurar las tarifas reales según el emisor.
+10. Crear producto PRODUCT y servicio SERVICE, asignando unidad/categoría/impuestos.
+    Modificar precio y consultar historial; actualizar con versión antigua: 409.
+11. Crear almacenes en sucursales autorizadas. Un servicio no admite movimientos de stock.
+12. Crear PURCHASE con proveedor, almacén, fecha y líneas; confirmar. Recibir parcialmente;
+    revisar saldo de cantidades y stock. Recibir el resto; estado RECEIVED. Recepción
+    superior al saldo debe fallar con 409 sin cambiar inventario.
+13. Repetir exactamente requestId y contenido de recepción: no duplica movimiento.
+    Mismo requestId con contenido distinto: 409.
+14. Transferir stock entre dos almacenes autorizados. Verificar salida/entrada conciliadas
+    y mismo operationId en kardex. Transferencia excesiva no modifica ninguno de los almacenes.
+15. Ajustar stock con motivo. Kardex mantiene delta, saldo, costo y fecha UTC; no se edita
+    ni elimina el historial. Las pruebas automáticas cubren salidas concurrentes.
+16. Crear QUOTE, confirmar, convertir a ORDER; confirmar, convertir a SALE. Confirmar venta
+    descuenta stock una vez. Venta sin stock: 409 y permanece DRAFT. Los snapshots conservan
+    precios/impuestos aunque cambie el catálogo después.
+17. Crear método de pago y pagar parcialmente la venta. Comprobar paid/balance, repetir
+    requestId sin duplicación y rechazar sobrepago. Reversar con motivo devuelve saldo una vez.
+18. Consultar reportes de ventas/compras, productos, clientes/proveedores, impuestos e inventario.
+    Los totales deben coincidir con documentos confirmados/recibidos y pagos. Rango máximo:
+    366 días. Compras muestra valor ordenado confirmado; no es contabilidad general.
+19. Consultar auditoría: actor, empresa, sucursal cuando corresponda, operación y detalles.
+    AUDITOR asignado solo a 001 no debe recibir eventos operativos de 002.
+20. Configurar SRI ambiente 1, punto de emisión, direcciones, contabilidad y RUC del proveedor
+    del software. Emitir desde venta confirmada: estado GENERATED y clave de 49 dígitos.
+    Descargar GENERATED; repetir requestId conserva ID/clave/secuencia.
+21. Consultar `/me/sessions`; revocar una sesión y comprobar 401 con su token. Cambiar
+    contraseña exige la anterior y revoca todas las sesiones. El refresh anterior no revive acceso.
+22. Revisar XML/JSON/logs: no se devuelven hashes de contraseña, PKCS12 ni passwords.
+
+## Firma y pruebas oficiales SRI
+
+Las pruebas automáticas ya generan un PKCS12 efímero y verifican la firma y la detección
+ de alteraciones. Los servicios SRI se simulan en la suite. Para validación oficial se requiere
+un certificado legítimo, emisor habilitado y configuración tributaria real fuera del repositorio.
+
+1. Aprovisionar una clave maestra AES de 32 bytes en Base64 en `SRI_ENCRYPTION_KEY`,
+   respaldada de forma segura y estable entre reinicios. No regenerarla si existen certificados
+   cifrados salvo que se planifique su reemplazo. No escribirla en Git.
+2. Configurar `SRI_NETWORK_ENABLED=true`, `SRI_WORKER_ENABLED=true`,
+   `SRI_PRODUCTION_ENABLED=false` y `SRI_RETRY_DELAY_SECONDS=60` en el entorno del backend.
+3. Reiniciar backend mediante Compose conservando el volumen. Usar HTTPS si no es localhost.
+4. PUT multipart `/sri/certificate` con `file` PKCS12 y `password`. Configurar rama de pruebas.
+5. POST `/sri/invoices/{id}/process`: firma e inicia recepción. Consultar estado; el worker
+   recupera autorización tras la espera. No generar otra factura al perder conexión.
+6. En AUTHORIZED descargar SIGNED, AUTHORIZATION y RIDE. RIDE de ambiente 1 indica que
+   carece de validez tributaria. Antes de AUTHORIZED su descarga se rechaza.
+7. Validar rechazo y reintentos con el contribuyente. Conservar evidencias oficiales.
+   Producción requiere decisión y habilitación del responsable; no se activó durante este trabajo.
+
+El generador inicial admite factura doméstica con IVA explícito. Ver ADR-008 para límites
+tributarios y TECHNICAL-DEBT para riesgos operativos. No usarlo para regímenes no soportados.

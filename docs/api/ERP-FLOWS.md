@@ -70,3 +70,12 @@ Reutilizarlo con contenido distinto produce 409. Nueva intención requiere nueva
 Validación 400, sin autenticación 401, permiso/sucursal insuficiente 403,
 recurso fuera del contexto 404, conflicto de estado/version/saldo 409.
 Listas con page >=0 y size 1..100; orden estable documentado en cada endpoint.
+
+## Direcciones y auditoría
+
+POST/GET `/customers/{customer}/addresses` y PUT en `/{id}` gestionan direcciones
+adicionales con versión optimista. La dirección fiscal principal del cliente permanece
+en su ficha; una dirección adicional no sustituye automáticamente el snapshot fiscal.
+GET `/audit` requiere audit:read y devuelve eventos paginados con actor, fecha, operación,
+entidad, sucursal y detalles. Sin branch:all solo muestra sucursales asignadas y eventos
+del ámbito de empresa. Consultar SECURITY-FLOWS para roles, sesiones e invitaciones.
