@@ -29,6 +29,9 @@ public class CompanyController {
     public CompanyResponse getCompany(@PathVariable UUID companyId) {
         return companyService.getCompany(companyId);
     }
+    @GetMapping("/{companyId}/settings")public CompanyResponse settings(@PathVariable UUID companyId){return companyService.management(companyId);}
+    @PutMapping("/{companyId}")public CompanyResponse update(@PathVariable UUID companyId,@Valid @RequestBody OrganizationUpdates.CompanyUpdate request){return companyService.updateCompany(companyId,request);}
+    @PutMapping("/{companyId}/branches/{branch}")public BranchResponse updateBranch(@PathVariable UUID companyId,@PathVariable UUID branch,@Valid @RequestBody OrganizationUpdates.BranchUpdate request){return companyService.updateBranch(companyId,branch,request);}
 
     @PostMapping("/{companyId}/branches")
     public ResponseEntity<BranchResponse> createBranch(

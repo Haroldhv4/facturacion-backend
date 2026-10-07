@@ -9,7 +9,7 @@ public record CompanyResponse(
         String ruc,
         String legalName,
         String tradeName,
-        String status
+        String status,long version
 ) {
     public static CompanyResponse from(Company company) {
         return new CompanyResponse(
@@ -17,7 +17,7 @@ public record CompanyResponse(
                 company.getRuc(),
                 company.getLegalName(),
                 company.getTradeName(),
-                company.getStatus().name()
+                company.getStatus().name(),company.getVersion()
         );
     }
 }

@@ -16,6 +16,7 @@ public class AccessRepository {
             WHERE uc.user_id=? AND uc.company_id=? AND u.status='ACTIVE' AND c.status='ACTIVE')
             """, Boolean.class, user, company));
     }
+    public boolean isMemberIncludingInactiveCompany(UUID user,UUID company){return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM app.user_companies m JOIN app.users u ON u.id=m.user_id WHERE m.user_id=? AND m.company_id=? AND u.status='ACTIVE')",Boolean.class,user,company));}
 
     public boolean hasPermission(UUID user, UUID company, String permission) {
         return Boolean.TRUE.equals(jdbc.queryForObject("""

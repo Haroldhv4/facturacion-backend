@@ -10,7 +10,7 @@ public record BranchResponse(
         String code,
         String name,
         String address,
-        String status
+        String status,long version
 ) {
     public static BranchResponse from(Branch branch) {
         return new BranchResponse(
@@ -19,7 +19,7 @@ public record BranchResponse(
                 branch.getCode(),
                 branch.getName(),
                 branch.getAddress(),
-                branch.getStatus().name()
+                branch.getStatus().name(),branch.getVersion()
         );
     }
 }

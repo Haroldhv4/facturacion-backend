@@ -43,6 +43,10 @@ public class Company {
 
     protected Company() {
     }
+    @jakarta.persistence.Version
+    private long version;
+    public long getVersion(){return version;}
+    public void update(String legalName,String tradeName,CompanyStatus status){this.legalName=legalName;this.tradeName=tradeName;this.status=status;}
 
     public Company(String ruc, String legalName, String tradeName) {
         this.ruc = ruc;

@@ -75,6 +75,10 @@ public class Branch {
     }
 
     public UUID getId() { return id; }
+    @jakarta.persistence.Version
+    private long version;
+    public long getVersion(){return version;}
+    public void update(String name,String address,BranchStatus status){this.name=name;this.address=address;this.status=status;}
     public Company getCompany() { return company; }
     public String getCode() { return code; }
     public String getName() { return name; }
