@@ -9,6 +9,17 @@ de membresía en servicios. Ningún companyId de cliente autoriza por sí mismo.
 Las pruebas se ejecutan contra PostgreSQL desechable con Testcontainers.
 El estado de módulos pendientes se registra en Scrum, no en declaraciones de intención.
 
+Dominios operativos implementados: catalog, inventory, purchase, commercial, payment,
+sri y report. API -> application -> repositorios JDBC transaccionales para controles
+atómicos; JPA permanece en organización/identidad/clientes. Flyway es la única fuente
+de esquema. Ver [ADR-007](../decisions/ADR-007-operational-transactions.md) y
+[ADR-008](../decisions/ADR-008-sri-offline.md). Los controllers solo adaptan HTTP;
+los casos de uso autorizan empresa/sucursal y coordinan reglas/persistencia/auditoría.
+
+SRI separa generación XML, firma, gateway SOAP, cifrado y RIDE mediante componentes
+específicos. Los reintentos usan una cola persistida y SKIP LOCKED. Red de SRI y worker
+desactivados por defecto. Las pruebas no acceden al SRI real.
+
 ## Objetivo
 
 Backend ERP multiempresa y multisucursal para Ecuador, organizado por dominios funcionales y con separación clara entre API, aplicación, dominio e infraestructura.

@@ -9,6 +9,11 @@ V1–V3 originales conservadas. Nuevas migraciones:
 | V5 | user_branches.company_id, FK (branch_id,company_id) y (user_id,company_id) |
 | V6 | login_attempts: hash de identidad, contador y expiración |
 | V7 | customers: unicidad contextual de identificación, FK a empresa, versión optimista y permisos customer:read/write |
+| V8 | Catálogo, vigencias tributarias, precios históricos, permisos operativos, auditoría con sucursal y detalles |
+| V9 | Almacenes, stock, ledger e idempotencia |
+| V10 | Proveedores, documentos comerciales, líneas y recepciones con FKs empresariales |
+| V11 | Métodos de pago y pagos/reversos; control de saldo |
+| V12 | Configuración/certificados cifrados SRI, secuenciales, XML e intentos |
 
 ```mermaid
 erDiagram
@@ -33,4 +38,7 @@ No se corrigen esas inconsistencias concediendo permisos o borrando datos autom�
 
 Índices: empresa/código sucursal, membresía por empresa, roles por empresa, sesiones por
 usuario/hash, refresh por sesión, auditoría por empresa/fecha e intentos por expiración.
-Auditoría actual registra actor/empresa/operación/entidad/fecha; diff y sucursal explícita pendientes.
+Auditoría registra actor/empresa/operación/entidad/fecha y, desde V8, sucursal y detalles
+JSON para nuevas operaciones sensibles. No se inventan detalles para eventos históricos.
+Stock se bloquea por almacén/producto; documentos y pagos por documento; numeración SRI
+por empresa/sucursal/ambiente/punto. Los snapshots no siguen cambios posteriores del catálogo.

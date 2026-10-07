@@ -1,0 +1,72 @@
+# Contratos operativos y flujos React
+
+Base empresarial: `/api/v1/companies/{company}`. Bearer token obligatorio; UUID no
+autoriza acceso. Recursos operativos requieren permiso y sucursal asignada, salvo
+`branch:all`. DTO/validaciones completos en `/v3/api-docs`.
+
+## Catálogo e inventario
+
+Ver [CATALOG-INVENTORY.md](CATALOG-INVENTORY.md). Configurar categorías, unidades,
+impuestos por vigencia y productos antes de documentos. No hay tarifas tributarias
+universales sembradas. Precio e impuestos se congelan en cada documento.
+
+## Compras y comercial
+
+- `/suppliers`: POST, GET paginado; `/{id}` GET/PUT con versión optimista.
+- `/documents`: POST con requestId, warehouseId, kind PURCHASE/QUOTE/ORDER/SALE,
+  partyId, documentDate, lines(productId, quantity, unitPrice, discount).
+- GET `/documents?branchId=...&kind=...&page=0&size=20`; GET `/{id}`.
+- POST `/{id}/confirm`, `/{id}/cancel`: `{requestId}`.
+- POST `/{id}/convert`: `{requestId,targetKind}`. QUOTE -> ORDER/SALE; ORDER -> SALE.
+- POST `/{id}/receipts`: `{requestId,lines:[{lineId,quantity}]}`.
+
+Flujo: borrador -> confirmar -> operar. Venta confirmada descuenta stock; compra
+confirmada permite recepción parcial y actualiza costo promedio. Las conversiones
+crean borrador y consumen el documento origen una sola vez. Cantidades duplicadas,
+recepción excesiva y stock insuficiente producen 409 y rollback completo.
+Cancelar venta confirmada o compra recibida requiere un documento compensatorio;
+no se permite cambiar stock o deuda borrando historia.
+
+## Pagos
+
+- POST/GET `/payments/methods`, código SRI configurable.
+- POST `/payments/documents/{document}` con requestId, methodId, amount, reference.
+- GET misma ruta para historial paginado.
+- POST `/payments/{id}/void` con requestId y reason.
+
+Pago parcial/total de venta confirmada o compra totalmente recibida. La respuesta
+del documento contiene paid y balance. Bloqueo de documento evita sobrepago concurrente;
+reverso auditado resta el pago una vez. No modificar el importe de un pago histórico.
+
+## SRI
+
+- PUT `/sri/branches/{branch}/configuration`: environment (1 pruebas, 2 producción),
+  emissionPoint, matrixAddress, branchAddress, accountingRequired, providerRuc.
+- PUT `/sri/certificate` multipart: file (PKCS12), password. HTTPS obligatorio en ingreso.
+- POST `/sri/invoices`: requestId, saleId, environment, paymentMethodId.
+- GET `/sri/invoices?branchId=...`; GET `/sri/invoices/{id}`.
+- POST `/sri/invoices/{id}/process`: firma/inicia transmisión o consulta pendiente.
+- GET `/sri/invoices/{id}/artifacts/GENERATED|SIGNED|AUTHORIZATION`.
+- GET `/sri/invoices/{id}/ride`: HTML imprimible solo tras autorización.
+
+React debe mostrar claramente ambiente y estado; GENERATED/SIGNED/RECEIVED no
+equivalen a autorizado. Consultar estado sin generar otra factura al perder conexión.
+No guardar certificado, password o refresh tokens en logs. Descargar artefactos con
+Authorization y abrir como blob; no colocar el token en la URL.
+
+## Reportes
+
+GET `/reports/totals|products|parties|taxes` con branchId, kind SALE/PURCHASE,
+from/to (ISO fecha, máximo 366 días), page/size para listas. `parties` corresponde a
+clientes para SALE y proveedores para PURCHASE. Solo documentos confirmados/recibidos;
+compras agregan valor ordenado confirmado, no gasto contable reconocido.
+GET `/reports/inventory?branchId=...` muestra stock/costo actual, no histórico al corte.
+No constituye una declaración tributaria ni contabilidad general.
+
+## Reintentos y errores
+
+Generar UUID requestId una sola vez por acción y conservarlo durante reintentos.
+Reutilizarlo con contenido distinto produce 409. Nueva intención requiere nueva clave.
+Validación 400, sin autenticación 401, permiso/sucursal insuficiente 403,
+recurso fuera del contexto 404, conflicto de estado/version/saldo 409.
+Listas con page >=0 y size 1..100; orden estable documentado en cada endpoint.

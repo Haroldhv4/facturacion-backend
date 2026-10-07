@@ -15,7 +15,10 @@ RBAC, API validada, precios históricos y regresión previa sin fallos.
 - Inventario: almacenes, ajustes, transferencias, kardex, costo promedio y concurrencia; suite integrada 53/53 correcta.
 - Compras y comercial: proveedores, recepciones parciales, cotizaciones, pedidos, ventas y conversiones; suite 53/53 correcta.
 - Pagos: saldos, pagos parciales, reversos, aislamiento e idempotencia; clean test verify 57/57, 0 fallos/errores/omitidas (2026-10-06).
-- SRI y reportes: en desarrollo. Hardening y aceptación integral pendientes. No se declara aceptación final.
+- SRI y reportes: implementados y probados; clean test verify 78/78, 0 fallos/errores/omitidas.
+  Se validaron XSD oficial, firma sintética, cifrado, numeración, reintentos durables,
+  aislamiento y reportes. Red SRI real no invocada; homologación externa pendiente.
+- Hardening y aceptación integral en ejecución. No se declara aceptación final.
 
 ## Replanificación del 2026-10-06
 
