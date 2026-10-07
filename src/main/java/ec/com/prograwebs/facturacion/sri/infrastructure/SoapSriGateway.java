@@ -9,8 +9,10 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 @Component public class SoapSriGateway implements SriGateway {
  private final boolean enabled,productionEnabled;
- private final HttpClient client=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).followRedirects(HttpClient.Redirect.NEVER).build();
- public SoapSriGateway(@Value("${app.sri.network-enabled:false}")boolean enabled,@Value("${app.sri.production-enabled:false}")boolean productionEnabled){this.enabled=enabled;this.productionEnabled=productionEnabled;}
+ private final HttpClient client;
+ @org.springframework.beans.factory.annotation.Autowired
+ public SoapSriGateway(@Value("${app.sri.network-enabled:false}")boolean enabled,@Value("${app.sri.production-enabled:false}")boolean productionEnabled){this(enabled,productionEnabled,HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).followRedirects(HttpClient.Redirect.NEVER).build());}
+ SoapSriGateway(boolean enabled,boolean productionEnabled,HttpClient client){this.enabled=enabled;this.productionEnabled=productionEnabled;this.client=client;}
  public Reply receive(int environment,String xml){return invoke(environment,"RecepcionComprobantesOffline","http://ec.gob.sri.ws.recepcion","validarComprobante","xml",Base64.getEncoder().encodeToString(xml.getBytes(StandardCharsets.UTF_8)));}
  public Reply authorize(int environment,String key){if(!key.matches("[0-9]{49}"))throw new IllegalArgumentException("Invalid access key");return invoke(environment,"AutorizacionComprobantesOffline","http://ec.gob.sri.ws.autorizacion","autorizacionComprobante","claveAccesoComprobante",key);}
  private Reply invoke(int environment,String service,String namespace,String method,String parameter,String value){

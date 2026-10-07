@@ -42,9 +42,10 @@ public class CustomerService {
         var entity=find(company,id);
         if(entity.getVersion()!=r.version()) throw new ConflictException("Customer changed; reload before updating");
         identifications.validate(r.identificationType(),r.identification());
+        var before=CustomerResponse.from(entity);
         entity.update(r.personType(),r.identificationType(),r.identification(),r.legalName(),r.tradeName(),r.email(),r.phone(),r.address(),r.status());
         repository.flush();
-        audit.audit(actor,company,"customer.update",id);
+        audit.auditDetail(actor,company,null,"customer.update",id,java.util.Map.of("before",before,"after",CustomerResponse.from(entity)));
         return CustomerResponse.from(entity);
     }
     @Transactional(readOnly=true)

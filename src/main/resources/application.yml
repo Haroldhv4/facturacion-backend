@@ -34,6 +34,11 @@ app:
 server:
   port: 8080
 
+# Constraint errors can contain personal data. API maps them to sanitized 409 responses.
+logging:
+  level:
+    org.hibernate.orm.jdbc.error: 'OFF'
+
 management:
   endpoints:
     web:

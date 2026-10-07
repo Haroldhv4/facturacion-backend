@@ -7,7 +7,8 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class AccessRepository {
     private final JdbcTemplate jdbc;
-    public AccessRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    private final tools.jackson.databind.ObjectMapper json;
+    public AccessRepository(JdbcTemplate jdbc,tools.jackson.databind.ObjectMapper json) { this.jdbc = jdbc;this.json=json; }
 
     public boolean isMember(UUID user, UUID company) {
         return Boolean.TRUE.equals(jdbc.queryForObject("""
@@ -38,6 +39,7 @@ public class AccessRepository {
         jdbc.update("INSERT INTO app.audit_events(id,actor_id,company_id,operation,entity_id) VALUES (?,?,?,?,?)",
             UUID.randomUUID(), actor, company, operation, entity);
     }
+    public void auditDetail(UUID actor,UUID company,UUID branch,String operation,UUID entity,Object details){jdbc.update("INSERT INTO app.audit_events(id,actor_id,company_id,branch_id,operation,entity_id,details) VALUES(?,?,?,?,?,?,?::jsonb)",UUID.randomUUID(),actor,company,branch,operation,entity,json.writeValueAsString(details));}
 
     public record CompanyContext(UUID id,String legalName,java.util.List<String> permissions) { }
     public java.util.List<CompanyContext> contexts(UUID user) {
@@ -97,14 +99,16 @@ public class AccessRepository {
         long count=jdbc.queryForObject("SELECT count(*) FROM app.user_companies WHERE company_id=?",Long.class,company);
         return new ec.com.prograwebs.facturacion.common.api.PageResponse<>(rows,page,size,count);
     }
-    public record AuditEvent(UUID id,UUID actorId,String operation,UUID entityId,java.time.OffsetDateTime occurredAt) { }
-    public ec.com.prograwebs.facturacion.common.api.PageResponse<AuditEvent> auditEvents(UUID company,int page,int size) {
+    public record AuditEvent(UUID id,UUID actorId,String operation,UUID entityId,java.time.OffsetDateTime occurredAt,UUID branchId,java.util.Map<String,Object> details) { }
+    public ec.com.prograwebs.facturacion.common.api.PageResponse<AuditEvent> auditEvents(UUID company,UUID actor,int page,int size) {
+        boolean all=hasPermission(actor,company,"branch:all");
+        String scope=" company_id=? AND (branch_id IS NULL OR ? OR EXISTS(SELECT 1 FROM app.user_branches b WHERE b.user_id=? AND b.company_id=app.audit_events.company_id AND b.branch_id=app.audit_events.branch_id)) ";
         var rows=jdbc.query("""
-            SELECT id,actor_id,operation,entity_id,occurred_at FROM app.audit_events
-            WHERE company_id=? ORDER BY occurred_at DESC,id LIMIT ? OFFSET ?
-            """,(rs,row)->new AuditEvent(rs.getObject(1,UUID.class),rs.getObject(2,UUID.class),rs.getString(3),
-                rs.getObject(4,UUID.class),rs.getObject(5,java.time.OffsetDateTime.class)),company,size,page*size);
-        long count=jdbc.queryForObject("SELECT count(*) FROM app.audit_events WHERE company_id=?",Long.class,company);
+            SELECT id,actor_id,operation,entity_id,occurred_at,branch_id,details FROM app.audit_events
+            WHERE
+            """+scope+" ORDER BY occurred_at DESC,id LIMIT ? OFFSET ?",(rs,row)->new AuditEvent(rs.getObject(1,UUID.class),rs.getObject(2,UUID.class),rs.getString(3),
+                rs.getObject(4,UUID.class),rs.getObject(5,java.time.OffsetDateTime.class),rs.getObject(6,UUID.class),json.readValue(rs.getString(7),new tools.jackson.core.type.TypeReference<java.util.Map<String,Object>>(){})),company,all,actor,size,page*size);
+        long count=jdbc.queryForObject("SELECT count(*) FROM app.audit_events WHERE "+scope,Long.class,company,all,actor);
         return new ec.com.prograwebs.facturacion.common.api.PageResponse<>(rows,page,size,count);
     }
 }

@@ -25,7 +25,7 @@ public class MembershipService {
         if (!grants.permissions(actor,company).containsAll(grants.rolePermissions(role)))
             throw new AccessDeniedException("Cannot grant permissions not held by actor");
         grants.assignRole(user,company,role);
-        grants.audit(actor,company,"user.role.assign",user);
+        grants.auditDetail(actor,company,null,"user.role.assign",user,java.util.Map.of("roleCode",code));
     }
 
     public void removeRole(UUID company,UUID user,String code) {
@@ -38,14 +38,14 @@ public class MembershipService {
         if (code.equals("COMPANY_ADMIN") && grants.isLastAdministrator(user,company))
             throw new ec.com.prograwebs.facturacion.common.exception.ConflictException("Cannot remove last administrator");
         grants.removeRole(user,company,role);
-        grants.audit(actor,company,"user.role.remove",user);
+        grants.auditDetail(actor,company,null,"user.role.remove",user,java.util.Map.of("roleCode",code));
     }
     public void assignBranch(UUID company,UUID user,UUID branch) {
         UUID actor=access.require(company,"user:manage");
         if (!grants.isMember(user,company) || !grants.belongsToCompany(branch,company))
             throw new NotFoundException("Member or branch not found");
         grants.assignBranch(user,company,branch);
-        grants.audit(actor,company,"user.branch.assign",user);
+        grants.auditDetail(actor,company,branch,"user.branch.assign",user,java.util.Map.of("branchId",branch));
     }
     @Transactional(readOnly=true)
     public ec.com.prograwebs.facturacion.common.api.PageResponse<AccessRepository.Member> members(UUID company,int page,int size) {
@@ -55,8 +55,8 @@ public class MembershipService {
     }
     @Transactional(readOnly=true)
     public ec.com.prograwebs.facturacion.common.api.PageResponse<AccessRepository.AuditEvent> audit(UUID company,int page,int size) {
-        access.require(company,"user:manage");
+        UUID actor=access.require(company,"audit:read");
         ec.com.prograwebs.facturacion.common.api.PageResponse.validate(page,size);
-        return grants.auditEvents(company,page,size);
+        return grants.auditEvents(company,actor,page,size);
     }
 }

@@ -33,17 +33,21 @@ public class ApiExceptionHandler {
     }
 
     @ExceptionHandler({org.springframework.dao.DataIntegrityViolationException.class,
-        org.springframework.orm.ObjectOptimisticLockingFailureException.class})
+        org.springframework.orm.ObjectOptimisticLockingFailureException.class,
+        org.springframework.dao.PessimisticLockingFailureException.class})
     ResponseEntity<ApiError> handleIntegrity(Exception ex, HttpServletRequest request) {
         return response(HttpStatus.CONFLICT,"Operation conflicts with existing data",request,null);
     }
 
     @ExceptionHandler({IllegalArgumentException.class,
         org.springframework.http.converter.HttpMessageNotReadableException.class,
+        org.springframework.web.bind.MissingServletRequestParameterException.class,
         org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class})
     ResponseEntity<ApiError> handleMalformed(Exception ex, HttpServletRequest request) {
         return response(HttpStatus.BAD_REQUEST,"Invalid request",request,null);
     }
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    ResponseEntity<ApiError> handleUpload(Exception ex,HttpServletRequest request){return response(HttpStatus.PAYLOAD_TOO_LARGE,"Upload exceeds permitted size",request,null);}
 
     @ExceptionHandler(NotFoundException.class)
     ResponseEntity<ApiError> handleNotFound(NotFoundException ex, HttpServletRequest request) {
