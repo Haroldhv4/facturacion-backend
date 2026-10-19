@@ -43,6 +43,15 @@ Nunca borrar el almacén y regenerar la clave para resolver un problema de desci
 
 ## Preparar una factura
 
+Perfil declarado por el propietario el 2026-10-19 para la primera certificación:
+**régimen general, no contribuyente especial y no agente de retención**. No se ha
+verificado el registro del contribuyente desde este entorno. Contrastar estos datos
+localmente antes de emitir; no incorporar RUC ni evidencias privadas al repositorio.
+Esta declaración no es un valor predeterminado para las demás empresas del SaaS.
+No añadir leyendas RIMPE, número de contribuyente especial ni resolución de agente
+de retención a esta factura. Las tarifas aplicables y la obligación de llevar
+contabilidad se configuran por separado; no se deducen del régimen general.
+
 Usar OpenAPI `http://localhost:18081/swagger-ui/index.html` y los flujos ERP-FLOWS.
 Configurar empresa, sucursal, catálogo y tarifas por vigencia, comprador, venta confirmada,
 método de pago y configuración SRI **environment=1**. Emitir una sola intención con
@@ -128,3 +137,36 @@ datos sintéticos y no constituye un respaldo ni una restauración de esta insta
 Sintaxis PowerShell comprobada; la carga del certificado legítimo, titularidad, conexión,
 recepción y autorización oficiales **no se han ejecutado**. Son acciones locales del
 propietario. Tampoco se declara validación del régimen ni preparación productiva del ERP.
+
+## Verificación criptográfica independiente antes de transmitir
+
+Certificate conserva únicamente la huella pública SHA256 en PublicPins dentro de
+la carpeta local de certificación. La importación local utiliza EphemeralKeySet;
+no se escribe la clave privada en el almacén de Windows. Sign y Submit descargan el
+XML firmado a una carpeta privada de evidencia y lo verifican con .NET SignedXml
+contra esa huella antes de continuar. Submit sigue exigiendo confirmación explícita.
+No se infiere confianza en la CA, revocación ni representación del contribuyente.
+Conservar la huella anterior si se rota el certificado: una factura ya firmada no se
+vuelve a firmar con el certificado nuevo.
+
+Prueba reproducible sin secretos reales (requiere Java 25, keytool y PowerShell 7):
+
+```powershell
+.\mvnw.cmd clean test verify
+pwsh -NoProfile -File .\scripts\test-signature-offline.ps1
+```
+
+Genera un PKCS12 sintético, firma con Java y verifica mediante .NET; exige rechazo de
+XML alterado, IDs duplicados y certificado distinto. Elimina solamente ese PKCS12
+sintético. Conserva evidencia pública de pruebas en target/signature-crosscheck-*.
+Para un XML propio, después de conocer la huella pública correcta:
+
+```powershell
+pwsh -File .\scripts\verify-sri-signature.ps1 -XmlPath C:\ruta-privada\SIGNED.xml -ExpectedCertificateSha256 HUELLA_SHA256_SIN_DOS_PUNTOS
+```
+
+No introducir contraseña en ese comando: solo necesita el certificado público incluido
+en XML y la huella previamente fijada desde el PKCS12. Los XML antiguos con KeyInfo que
+contenga retornos de carro pueden verse afectados por la incompatibilidad conocida de
+.NET; no modificar XML firmado para hacer pasar una prueba. Investigar con el verificador
+Java y el procedimiento oficial, conservando siempre los bytes originales.

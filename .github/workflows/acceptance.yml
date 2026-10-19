@@ -30,6 +30,9 @@ jobs:
       - name: Disposable Docker and real HTTP acceptance
         shell: pwsh
         run: ./scripts/acceptance.ps1
+      - name: Independent offline signature verification
+        shell: pwsh
+        run: ./scripts/test-signature-offline.ps1
       - name: Preserve synthetic test evidence
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6

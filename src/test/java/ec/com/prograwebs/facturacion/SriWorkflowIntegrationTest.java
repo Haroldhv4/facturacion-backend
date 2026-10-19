@@ -138,6 +138,60 @@ class SriWorkflowIntegrationTest extends CommercialTestSupport {
   assertThrows(NotFoundException.class,()->sri.artifact(company,invoice.id(),Artifact.AUTHORIZATION));
   verify(gateway,never()).receive(anyInt(),anyString());
  }
+ @Test void processingInstructionAddedToSignedInvoiceNeverAuthorizes(){
+  var invoice=sri.issue(company,issue());sri.sign(company,invoice.id());
+  String response=authorization(invoice.accessKey()).replace("<infoTributaria>","<?altered data?><infoTributaria>");
+  when(gateway.authorize(1,invoice.accessKey())).thenReturn(new SriGateway.Reply("AUTORIZADO",response));
+  assertEquals("RETRY_PENDING",sri.queryAuthorization(company,invoice.id()).status());
+  assertThrows(NotFoundException.class,()->sri.artifact(company,invoice.id(),Artifact.AUTHORIZATION));
+ }
+ @Test void coherentNegativeAuthorizationIsTerminalAndAudited(){
+  var invoice=sri.issue(company,issue());sri.sign(company,invoice.id());
+  String response=authorization(invoice.accessKey()).replace("AUTORIZADO","NO AUTORIZADO")
+    .replace("<numeroAutorizacion>"+invoice.accessKey()+"</numeroAutorizacion>","")
+    .replace("<RespuestaAutorizacionComprobante>","<RespuestaAutorizacionComprobante><claveAccesoConsultada>"+invoice.accessKey()+"</claveAccesoConsultada>");
+  when(gateway.authorize(1,invoice.accessKey())).thenReturn(new SriGateway.Reply("NO AUTORIZADO",response));
+  assertEquals("REJECTED",sri.queryAuthorization(company,invoice.id()).status());
+  assertEquals(response,sri.artifact(company,invoice.id(),Artifact.AUTHORIZATION));
+  assertEquals(actor,db.queryForObject("SELECT actor_id FROM app.audit_events WHERE company_id=? AND entity_id=? AND operation='sri.rejected'",UUID.class,company,invoice.id()));
+  verify(gateway,never()).receive(anyInt(),anyString());
+ }
+ @Test void workerAttributesAuthorizationToInitiatorInsteadOfInvoiceCreator(){
+  var invoice=sri.issue(company,issue());
+  var initiator=users.saveAndFlush(new ec.com.prograwebs.facturacion.security.domain.User(UUID.randomUUID()+"@example.test",passwords.encode("synthetic-only-password"),"Processing initiator"));
+  memberships.saveAndFlush(new ec.com.prograwebs.facturacion.security.domain.UserCompanyAssignment(initiator.getId(),company));
+  grants.assignAdministrator(initiator.getId(),company);
+  org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(initiator.getId(),null,List.of()));
+  when(gateway.receive(eq(1),anyString())).thenReturn(new SriGateway.Reply("RECIBIDA","<estado>RECIBIDA</estado>"));
+  assertEquals("RECEIVED",sri.process(company,invoice.id()).status());
+  db.update("UPDATE app.electronic_invoices SET next_attempt=CURRENT_TIMESTAMP+interval '1 day' WHERE company_id<>?",company);
+  when(gateway.authorize(1,invoice.accessKey())).thenReturn(new SriGateway.Reply("AUTORIZADO",authorization(invoice.accessKey())));
+  org.springframework.security.core.context.SecurityContextHolder.clearContext();
+  assertTrue(sri.processDue());
+  assertEquals(initiator.getId(),db.queryForObject("SELECT actor_id FROM app.audit_events WHERE company_id=? AND entity_id=? AND operation='sri.authorized'",UUID.class,company,invoice.id()));
+  assertEquals(initiator.getId(),db.queryForObject("SELECT processing_started_by FROM app.electronic_invoices WHERE id=?",UUID.class,invoice.id()));
+ }
+ @Test void concurrentProcessingSignsAndReceivesOnlyOnce()throws Exception{
+  var invoice=sri.issue(company,issue());clearInvocations(signer);
+  when(gateway.receive(eq(1),anyString())).thenReturn(new SriGateway.Reply("RECIBIDA","<estado>RECIBIDA</estado>"));
+  var start=new CountDownLatch(1);
+  try(var pool=Executors.newFixedThreadPool(2)){
+   Callable<String> call=()->{authenticate();start.await();return sri.process(company,invoice.id()).status();};
+   var first=pool.submit(call);var second=pool.submit(call);start.countDown();
+   assertEquals("RECEIVED",first.get(20,TimeUnit.SECONDS));assertEquals("RECEIVED",second.get(20,TimeUnit.SECONDS));
+  }
+  verify(signer,times(1)).sign(anyString(),any(byte[].class),any(char[].class));
+  verify(gateway,times(1)).receive(eq(1),anyString());
+ }
+ @Test void negativeReplyForAnotherKeyCannotPermanentlyRejectInvoice(){
+  var invoice=sri.issue(company,issue());sri.sign(company,invoice.id());
+  String response=authorization(invoice.accessKey()).replace("AUTORIZADO","RECHAZADO")
+    .replace("<RespuestaAutorizacionComprobante>","<RespuestaAutorizacionComprobante><claveAccesoConsultada>"+"0".repeat(49)+"</claveAccesoConsultada>");
+  when(gateway.authorize(1,invoice.accessKey())).thenReturn(new SriGateway.Reply("RECHAZADO",response));
+  assertEquals("RETRY_PENDING",sri.queryAuthorization(company,invoice.id()).status());
+  assertThrows(NotFoundException.class,()->sri.artifact(company,invoice.id(),Artifact.AUTHORIZATION));
+  verify(gateway,never()).receive(anyInt(),anyString());
+ }
  @Test void missingEvidenceNeverAuthorizes(){
   var invoice=sri.issue(company,issue());sri.sign(company,invoice.id());
   when(gateway.authorize(1,invoice.accessKey())).thenReturn(new SriGateway.Reply("AUTORIZADO","<autorizacion><estado>AUTORIZADO</estado><numeroAutorizacion>"+invoice.accessKey()+"</numeroAutorizacion></autorizacion>"));

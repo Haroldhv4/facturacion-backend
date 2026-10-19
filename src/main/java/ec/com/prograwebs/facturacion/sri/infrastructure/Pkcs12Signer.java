@@ -47,7 +47,15 @@ import org.springframework.stereotype.Component;
    var digestMethod=f.newDigestMethod(DigestMethod.SHA1,null);
    var refs=List.of(f.newReference("#"+propertiesId,digestMethod,null,"http://uri.etsi.org/01903#SignedProperties",null),f.newReference("#"+keyId,digestMethod),f.newReference("#comprobante",digestMethod,List.of(f.newTransform(Transform.ENVELOPED,(TransformParameterSpec)null)),null,referenceId));
    var info=f.newSignedInfo(f.newCanonicalizationMethod(CanonicalizationMethod.INCLUSIVE,(C14NMethodParameterSpec)null),f.newSignatureMethod(SignatureMethod.RSA_SHA1,null),refs);
-   var k=f.getKeyInfoFactory();var keyInfo=k.newKeyInfo(List.of(k.newX509Data(List.of(cert)),k.newKeyValue(cert.getPublicKey())),keyId);
+   // Build unwrapped base64 BEFORE digesting KeyInfo. Some independent XMLDSig
+   // verifiers normalize the CR entities emitted by the JDK's default KeyInfo marshaller.
+   var x509Data=d.createElementNS(XMLSignature.XMLNS,"ds:X509Data");
+   element(x509Data,XMLSignature.XMLNS,"ds:X509Certificate",Base64.getEncoder().encodeToString(cert.getEncoded()));
+   var keyValue=d.createElementNS(XMLSignature.XMLNS,"ds:KeyValue");
+   var rsaValue=element(keyValue,XMLSignature.XMLNS,"ds:RSAKeyValue",null);
+   element(rsaValue,XMLSignature.XMLNS,"ds:Modulus",unsignedBase64(rsa.getModulus()));
+   element(rsaValue,XMLSignature.XMLNS,"ds:Exponent",unsignedBase64(rsa.getPublicExponent()));
+   var k=f.getKeyInfoFactory();var keyInfo=k.newKeyInfo(List.of(new DOMStructure(x509Data),new DOMStructure(keyValue)),keyId);
    var signature=f.newXMLSignature(info,keyInfo,List.of(f.newXMLObject(List.of(new DOMStructure(qualifying)),null,null,null)),signatureId,null);
    var context=new DOMSignContext(privateKey,root);context.setDefaultNamespacePrefix("ds");context.setIdAttributeNS(properties,null,"Id");signature.sign(context);
    String result=SecureXml.serialize(d);
@@ -56,4 +64,5 @@ import org.springframework.stereotype.Component;
   }catch(Exception e){throw new IllegalArgumentException("Cannot sign with supplied certificate");}
  }
  private static Element element(Element parent,String ns,String name,String text){var e=parent.getOwnerDocument().createElementNS(ns,name);if(text!=null)e.setTextContent(text);parent.appendChild(e);return e;}
+ private static String unsignedBase64(java.math.BigInteger value){byte[] bytes=value.toByteArray();if(bytes[0]==0)bytes=Arrays.copyOfRange(bytes,1,bytes.length);return Base64.getEncoder().encodeToString(bytes);}
 }

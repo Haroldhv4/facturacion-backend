@@ -1,5 +1,15 @@
 # Scrum — estado vigente
 
+## Incremento firma y respuestas SRI verificado 2026-10-19
+
+122 pruebas Java, 0 fallos/errores/omitidas; 85,21 % líneas y 65,54 % ramas.
+Cuatro casos de verificación independiente .NET aprobados con certificado sintético.
+[Cambios, defecto de interoperabilidad, pruebas y retrospectiva](SRI-CROSSCHECK-2026-10-19.md).
+C/D siguen abiertos para la validación oficial. Sin nuevas migraciones: V17 vigente.
+El propietario declara régimen general, sin contribuyente especial ni agente de
+retención. Esta declaración delimita la primera factura de certificación; no configura
+otras empresas ni sustituye comprobar el registro vigente del emisor localmente.
+
 ## Incremento RIDE verificado 2026-10-19
 
 117 pruebas, 0 fallos/errores/omitidas; 85,04 % líneas y 64,84 % ramas.

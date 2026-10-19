@@ -17,6 +17,8 @@ $headers = @{}
 $loginPassword = $null
 $certificatePassword = $null
 $session = $null
+$pinDirectory=Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Facturacion/Certification/PublicPins'
+$pinPath=Join-Path $pinDirectory "$CompanyId.sha256"
 function Api([string]$Method,[string]$Path,$Body) {
     $params = @{Method=$Method; Uri="$base/api/v1$Path"; Headers=$headers; TimeoutSec=75; MaximumRedirection=0}
     if ($null -ne $Body) { $params.ContentType='application/json'; $params.Body=ConvertTo-Json $Body -Depth 8 }
@@ -31,6 +33,16 @@ function ReadInvoiceXml([string]$Text) {
     try { $doc=[System.Xml.XmlDocument]::new(); $doc.XmlResolver=$null; $doc.Load($reader); return ,$doc }
     finally { $reader.Dispose() }
 }
+function VerifySignedInvoice([string]$Path) {
+    if(!(Test-Path -LiteralPath $pinPath)){throw 'Enroll the certificate locally to establish its public fingerprint before signing/submitting.'}
+    $folder=Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) ('Facturacion/Certification/Evidence/preflight-'+[guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $folder | Out-Null
+    $signedPath=Join-Path $folder 'SIGNED.xml'
+    Invoke-WebRequest -Uri "$base/api/v1$Path/artifacts/SIGNED" -Headers $headers -TimeoutSec 30 -MaximumRedirection 0 -OutFile $signedPath
+    & "$PSScriptRoot/verify-sri-signature.ps1" -XmlPath $signedPath -ExpectedCertificateSha256 (Get-Content -LiteralPath $pinPath -Raw).Trim()
+    (Get-FileHash -LiteralPath $signedPath -Algorithm SHA256).Hash | Set-Content -LiteralPath (Join-Path $folder 'SIGNED.sha256')
+    Write-Output "Preflight offline conservado en $folder. No se transmitio al SRI."
+}
 try {
     $email = Read-Host 'Email backend de certificacion'
     $loginPassword = Read-Host 'Password backend (no se guarda)' -AsSecureString
@@ -44,11 +56,20 @@ try {
         if ($file.FullName.StartsWith($repo,[StringComparison]::OrdinalIgnoreCase)) { throw 'Move the certificate outside the repository before continuing.' }
         if ($file.Extension -notin @('.p12','.pfx') -or $file.Length -gt 1000000) { throw 'Invalid PKCS12 file.' }
         $certificatePassword = Read-Host 'Password PKCS12 (entrada segura)' -AsSecureString
+        $localCertificate=[Security.Cryptography.X509Certificates.X509Certificate2]::new(
+            [IO.File]::ReadAllBytes($file.FullName),
+            [System.Net.NetworkCredential]::new('', $certificatePassword).Password,
+            [Security.Cryptography.X509Certificates.X509KeyStorageFlags]::EphemeralKeySet)
+        try { $publicFingerprint=$localCertificate.GetCertHashString([Security.Cryptography.HashAlgorithmName]::SHA256) }
+        finally { $localCertificate.Dispose() }
         # Multipart exists only in process memory; never echo the request or write it to a file.
         Invoke-RestMethod -Method Put -Uri "$base/api/v1$scope/certificate" -Headers $headers -TimeoutSec 75 -MaximumRedirection 0 -Form @{
             file=$file; password=[System.Net.NetworkCredential]::new('', $certificatePassword).Password
         } | Out-Null
+        New-Item -ItemType Directory -Path $pinDirectory -Force | Out-Null
+        $publicFingerprint | Set-Content -LiteralPath $pinPath
         Write-Output 'Certificado validado tecnicamente y almacenado cifrado. No se transmitio al SRI.'
+        Write-Output "Huella publica SHA256 para verificar el XML offline: $publicFingerprint"
         return
     }
     $path = "$scope/invoices/$InvoiceId"
@@ -57,10 +78,12 @@ try {
     switch ($Action) {
         'Sign' {
             $result = Api POST "$path/sign" $null
+            VerifySignedInvoice $path
             Write-Output "Estado: $($result.status). Firma local; no se solicito recepcion."
         }
         'Submit' {
             if ($invoice.status -notin @('SIGNED','RETRY_PENDING','RECEIVED')) { throw 'Sign offline first, or query an already authorized invoice.' }
+            VerifySignedInvoice $path
             $raw = Invoke-WebRequest -Uri "$base/api/v1$path/artifacts/GENERATED" -Headers $headers -TimeoutSec 30 -MaximumRedirection 0
             $xml = ReadInvoiceXml $raw.Content
             if ($xml.factura.infoTributaria.ambiente -ne '1' -or $xml.factura.infoTributaria.claveAcceso -ne $invoice.accessKey) { throw 'Invoice context mismatch.' }

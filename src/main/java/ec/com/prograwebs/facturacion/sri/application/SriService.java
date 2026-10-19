@@ -61,7 +61,7 @@ import java.time.OffsetDateTime;
    // Query first after any ambiguous attempt. Never allocate a new key or re-sign on retry.
    {var reply=gateway.authorize(invoice.environment(),invoice.accessKey());repo.attempt(company,id,"AUTHORIZATION",reply.status(),reply.xml());
     if(reply.status().equals("AUTORIZADO")){var evidence=AuthorizationValidator.validate(reply.xml(),invoice.accessKey(),invoice.environment(),repo.artifact(company,id,Artifact.SIGNED));repo.authorized(company,id,evidence);repo.transition(company,id,"AUTHORIZED",reply.xml(),delay);operations.audit(actor,company,invoice.branchId(),"sri.authorized",id,Map.of("accessKey",invoice.accessKey()));return repo.get(company,id,false);}
-    if(Set.of("NO AUTORIZADO","RECHAZADO").contains(reply.status())){repo.transition(company,id,"REJECTED",reply.xml(),delay);return repo.get(company,id,false);}
+    if(Set.of("NO AUTORIZADO","RECHAZADO").contains(reply.status())){AuthorizationValidator.validateRejection(reply.xml(),invoice.accessKey(),invoice.environment(),repo.artifact(company,id,Artifact.SIGNED));repo.transition(company,id,"REJECTED",reply.xml(),delay);operations.audit(actor,company,invoice.branchId(),"sri.rejected",id,Map.of("accessKey",invoice.accessKey()));return repo.get(company,id,false);}
     if(queryOnly||invoice.status().equals("RECEIVED")){repo.transition(company,id,invoice.status(),null,delay);return repo.get(company,id,false);}
    }
    var reply=gateway.receive(invoice.environment(),repo.artifact(company,id,Artifact.SIGNED));repo.attempt(company,id,"RECEPTION",reply.status(),reply.xml());

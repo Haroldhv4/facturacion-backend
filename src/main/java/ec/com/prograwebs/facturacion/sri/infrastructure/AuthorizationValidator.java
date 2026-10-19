@@ -3,6 +3,7 @@ package ec.com.prograwebs.facturacion.sri.infrastructure;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 
@@ -13,17 +14,35 @@ public final class AuthorizationValidator {
 
     public static Evidence validate(String response, String key, int environment, String signedXml) {
         var document=SecureXml.parse(response);
+        Element selected=record(document,Set.of("AUTORIZADO"));
+        if (!key.equals(value(selected,"numeroAutorizacion"))) throw invalid();
+        return new Evidence(key,validateDocument(selected,environment,signedXml));
+    }
+
+    /** A negative reply must concern this invoice before making the state terminal. */
+    public static void validateRejection(String response,String key,int environment,String signedXml) {
+        var document=SecureXml.parse(response);
+        var consulted=document.getElementsByTagName("claveAccesoConsultada");
+        if (consulted.getLength()!=1 || !key.equals(consulted.item(0).getTextContent().trim())) throw invalid();
+        validateDocument(record(document,Set.of("NO AUTORIZADO","RECHAZADO")),environment,signedXml);
+    }
+
+    private static Element record(org.w3c.dom.Document document,Set<String> states) {
         var records=document.getElementsByTagName("autorizacion");
         Element selected=null;
         for (int i=0;i<records.getLength();i++) {
             var entry=(Element)records.item(i);
-            if ("AUTORIZADO".equals(value(entry,"estado"))) {
+            if (states.contains(value(entry,"estado"))) {
                 if (selected!=null) throw invalid();
                 selected=entry;
             }
         }
-        if (selected==null || !key.equals(value(selected,"numeroAutorizacion"))
-                || !(environment==1?"PRUEBAS":"PRODUCCION").equals(value(selected,"ambiente"))) throw invalid();
+        if (selected==null) throw invalid();
+        return selected;
+    }
+
+    private static OffsetDateTime validateDocument(Element selected,int environment,String signedXml) {
+        if (!(environment==1?"PRUEBAS":"PRODUCCION").equals(value(selected,"ambiente"))) throw invalid();
         OffsetDateTime date;
         try { date=OffsetDateTime.parse(value(selected,"fechaAutorizacion")); }
         catch (RuntimeException ex) { throw invalid(); }
@@ -34,7 +53,7 @@ public final class AuthorizationValidator {
         // Whitespace between elements participates in XML canonicalization and must remain
         // intact. SOAP CDATA extraction may change the declaration, never signed text nodes.
         if (!equivalent(expected,actual)) throw invalid();
-        return new Evidence(key,date);
+        return date;
     }
 
     private static String value(Element parent,String name) {
@@ -66,7 +85,7 @@ public final class AuthorizationValidator {
     private static List<Node> content(Element e) {
         var result=new ArrayList<Node>();
         for (Node n=e.getFirstChild();n!=null;n=n.getNextSibling()) {
-            if (n.getNodeType()==Node.COMMENT_NODE || n.getNodeType()==Node.PROCESSING_INSTRUCTION_NODE) continue;
+            if (n.getNodeType()==Node.COMMENT_NODE) continue;
             result.add(n);
         }
         return result;
