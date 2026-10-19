@@ -1,5 +1,20 @@
 # Scrum — estado vigente
 
+## Incremento verificado 2026-10-19
+
+Sprint A completado localmente; C/D, B, E y F continúan abiertos.
+[Evidencia, criterios, pruebas y retrospectiva](CERTIFICATION-INCREMENT-2026-10-19.md):
+111 pruebas sin fallos/errores/omitidas, 84,25 % líneas, 64,08 % ramas; Docker/HTTP PASS.
+No se ejecutó certificación oficial ni CI remoto.
+
+## Reapertura para certificación — 2026-10-18
+
+Backlog prioritario, hallazgos y criterios: [auditoría actual](AUDIT-2026-10-18.md).
+Sprints A, C/D, B, E y F abiertos. Los cierres históricos siguientes no constituyen
+aceptación del encargo ampliado. V1–V16 inmutables; producción SRI debe permanecer
+bloqueada incluso ante configuración accidental. Certificado legítimo y transmisión
+oficial requieren intervención explícita del propietario, fuera del chat y de Git.
+
 Actualizado: 2026-10-07. Historial anterior conservado en
 [SCRUM-HISTORY-2026-10-06.md](SCRUM-HISTORY-2026-10-06.md); sus estados pendientes
 históricos no sustituyen esta tabla. Desarrollo directamente en main, V1–V7 intactas.
@@ -51,4 +66,5 @@ ADR-007 y ADR-008 documentan persistencia operativa, firma, reintentos y límite
 Certificado válido y datos reales del emisor/proveedor; habilitación y aceptación oficial
 SRI; infraestructura productiva, TLS, secretos y políticas de respaldo. No se operó producción,
 no se enviaron comprobantes reales y no se incorporaron secretos al repositorio.
+
 

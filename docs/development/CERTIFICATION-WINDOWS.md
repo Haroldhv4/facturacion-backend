@@ -1,0 +1,130 @@
+# Certificación SRI controlada en Windows
+
+Requisitos: Windows 11, PowerShell **7**, JDK 25, Git y Docker Desktop Linux.
+Ejecutar desde la raíz del backend. No usar certificados del propietario en la suite.
+Los scripts no habilitan producción. El worker queda apagado para controlar cada paso.
+
+## Verificaciones sin secretos
+
+```powershell
+.\mvnw.cmd clean test verify
+if ($LASTEXITCODE -ne 0) { throw 'Java suite failed' }
+pwsh -File .\scripts\acceptance.ps1
+```
+
+La suite incluye PostgreSQL 18.6, migraciones, aislamiento, stock/pagos concurrentes,
+firma sintética, SOAP simulado, interrupción del procesamiento, autorización alterada
+y backup/restauración dentro de Testcontainers. Ninguna llama al SRI oficial.
+Surefire y JaCoCo producen sus informes bajo target. La aceptación usa otro proyecto
+aleatorio y elimina exclusivamente ese proyecto; nunca la instalación de certificación.
+
+## Instalación persistente separada
+
+```powershell
+pwsh -File .\scripts\certification-environment.ps1 -Action Start
+pwsh -File .\scripts\certification-environment.ps1 -Action Status
+```
+
+Proyecto fijo `facturacion-certification-local`, API loopback 18081, PostgreSQL loopback
+55441, base `certification`. No comparte volumen con desarrollo. Si esos puertos están
+ocupados, resolver el conflicto sin detener instalaciones ajenas. El primer inicio pide
+email y contraseña de administrador. Genera una clave AES de 32 bytes estable y guarda
+secretos cifrados mediante DPAPI del usuario Windows en
+`%LOCALAPPDATA%/Facturacion/Certification/secrets.clixml`, fuera del repositorio.
+No imprime valores. Retira bootstrap después del primer health correcto.
+
+DPAPI protege frente a otros usuarios; no frente a un proceso malicioso del mismo usuario.
+Docker recibe secretos en variables de proceso: administradores de Docker pueden verlas.
+Este procedimiento es local de certificación, no un gestor de secretos de producción.
+No ejecutar `docker inspect`, transcripciones de PowerShell ni logs HTTP de cuerpos
+al compartir diagnósticos. Respaldar la clave maestra en un gestor seguro separado de DB:
+copiar solamente el archivo DPAPI a otra cuenta/equipo no garantiza recuperarla.
+Nunca borrar el almacén y regenerar la clave para resolver un problema de descifrado.
+
+## Preparar una factura
+
+Usar OpenAPI `http://localhost:18081/swagger-ui/index.html` y los flujos ERP-FLOWS.
+Configurar empresa, sucursal, catálogo y tarifas por vigencia, comprador, venta confirmada,
+método de pago y configuración SRI **environment=1**. Emitir una sola intención con
+requestId estable; conservar invoiceId. No crear otra factura para resolver un timeout.
+
+Antes de usar datos reales el propietario debe confirmar su habilitación en SRI, régimen,
+establecimiento/punto, tarifas y RUC proveedor. El adaptador actual soporta factura doméstica
+general con IVA explícito. No usar para RIMPE, ICE/IRBPNR, exportación, retenciones ni otras
+operaciones especiales. No se infiere régimen a partir del RUC. Estas restricciones no
+están sustituidas por la validación XSD, que solo comprueba estructura.
+
+## Certificado legítimo y firma offline — intervención del propietario
+
+No proporcionar certificado ni contraseña a Codex. Mantener el archivo fuera del repositorio.
+
+```powershell
+$company = 'UUID-DE-LA-EMPRESA'
+$invoice = 'UUID-DE-LA-FACTURA'
+pwsh -File .\scripts\sri-certification.ps1 -Action Certificate -CompanyId $company
+pwsh -File .\scripts\sri-certification.ps1 -Action Sign -CompanyId $company -InvoiceId $invoice
+```
+
+Certificate pide ruta local y contraseña con `Read-Host -AsSecureString`; no se pasan
+por argumentos ni historial. El backend valida la capacidad de firma, vigencia y cadena
+suministrada, cifra el paquete con AES-GCM y AAD de empresa. Sign valida XSD y verifica
+criptográficamente el resultado antes de persistirlo; no invoca el gateway ni inicia cola.
+Una cadena criptográficamente consistente no demuestra confianza pública/revocación,
+habilitación ni representación legal. La titularidad o representación autorizada debe ser
+comprobada por el propietario con los datos del emisor y la entidad certificadora.
+
+## Transmisión oficial opt-in
+
+Solo el propietario debe ejecutar este paso después de aprobar la factura y sus datos:
+
+```powershell
+pwsh -File .\scripts\certification-environment.ps1 -Action Start -EnableCertificationNetwork
+pwsh -File .\scripts\sri-certification.ps1 -Action Submit -CompanyId $company -InvoiceId $invoice
+```
+
+Submit muestra ambiente, tipo, RUC parcialmente oculto, establecimiento/punto/secuencia,
+clave y total; exige escribir `EMITIR PRUEBAS` seguido de la clave exacta. No transmite si
+no coincide. Primero se consulta autorización, también en la primera llamada: una caída
+no puede generar otra firma ni otra clave. RECIBIDA **no** significa AUTORIZADO.
+
+Tras la espera indicada por nextAttempt (60 segundos predeterminados):
+
+```powershell
+pwsh -File .\scripts\sri-certification.ps1 -Action Query -CompanyId $company -InvoiceId $invoice
+```
+
+Query jamás llama recepción ni genera otra factura. Si queda RETRY_PENDING, investigar
+antes de ejecutar Submit de nuevo con confirmación; el mismo XML firmado se conserva.
+No automatizar Submit en CI ni en tareas programadas.
+
+Solo después de AUTHORIZED:
+
+```powershell
+pwsh -File .\scripts\sri-certification.ps1 -Action Download -CompanyId $company -InvoiceId $invoice
+```
+
+Guarda GENERATED, SIGNED, AUTHORIZATION, RIDE HTML y hashes en una carpeta privada local
+fuera del repositorio. El RIDE todavía es HTML imprimible, no PDF generado en servidor.
+La aceptación debe comprobar número/fecha de autorización, ambiente PRUEBAS y coincidencia
+del comprobante firmado. Respuesta alterada, incompleta o de otro ambiente no autoriza.
+Las evidencias contienen datos personales: no adjuntarlas a chats ni subirlas a Git.
+
+## Detener y recuperar
+
+```powershell
+pwsh -File .\scripts\certification-environment.ps1 -Action Stop
+```
+
+No elimina contenedores ni volúmenes. Reiniciar sin `-EnableCertificationNetwork` desactiva
+la red. V17 mantiene XML y secuencias; trabajos históricos sin iniciador explícito requieren
+una nueva llamada process del operador. No se inventa el iniciador con el creador de factura.
+
+Backup manual: seguir DEPLOYMENT con el proyecto/base de certificación. Restaurar únicamente
+en una instalación nueva; conservar también la clave maestra. La prueba automatizada usa
+datos sintéticos y no constituye un respaldo ni una restauración de esta instalación.
+
+## Estado de validación
+
+Sintaxis PowerShell comprobada; la carga del certificado legítimo, titularidad, conexión,
+recepción y autorización oficiales **no se han ejecutado**. Son acciones locales del
+propietario. Tampoco se declara validación del régimen ni preparación productiva del ERP.

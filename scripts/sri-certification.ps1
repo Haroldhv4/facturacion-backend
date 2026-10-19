@@ -1,0 +1,103 @@
+#requires -Version 7.0
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory)][ValidateSet('Certificate','Sign','Submit','Query','Download')][string]$Action,
+    [Parameter(Mandatory)][guid]$CompanyId,
+    [guid]$InvoiceId,
+    [uri]$BaseUri = 'http://localhost:18081'
+)
+$ErrorActionPreference = 'Stop'
+if ($BaseUri.UserInfo -or $BaseUri.Query -or $BaseUri.Fragment -or
+    ($BaseUri.Scheme -ne 'https' -and !($BaseUri.Scheme -eq 'http' -and $BaseUri.IsLoopback))) {
+    throw 'Use HTTPS or HTTP loopback without credentials/query in the URL.'
+}
+if ($Action -ne 'Certificate' -and $InvoiceId -eq [guid]::Empty) { throw 'InvoiceId is required.' }
+$base = $BaseUri.AbsoluteUri.TrimEnd('/')
+$headers = @{}
+$loginPassword = $null
+$certificatePassword = $null
+$session = $null
+function Api([string]$Method,[string]$Path,$Body) {
+    $params = @{Method=$Method; Uri="$base/api/v1$Path"; Headers=$headers; TimeoutSec=75; MaximumRedirection=0}
+    if ($null -ne $Body) { $params.ContentType='application/json'; $params.Body=ConvertTo-Json $Body -Depth 8 }
+    Invoke-RestMethod @params
+}
+function ReadInvoiceXml([string]$Text) {
+    $settings = [System.Xml.XmlReaderSettings]::new()
+    $settings.DtdProcessing = [System.Xml.DtdProcessing]::Prohibit
+    $settings.XmlResolver = $null
+    $settings.MaxCharactersInDocument = 4000000
+    $reader = [System.Xml.XmlReader]::Create([System.IO.StringReader]::new($Text),$settings)
+    try { $doc=[System.Xml.XmlDocument]::new(); $doc.XmlResolver=$null; $doc.Load($reader); return ,$doc }
+    finally { $reader.Dispose() }
+}
+try {
+    $email = Read-Host 'Email backend de certificacion'
+    $loginPassword = Read-Host 'Password backend (no se guarda)' -AsSecureString
+    $session = Api POST '/auth/login' @{email=$email;password=[System.Net.NetworkCredential]::new('', $loginPassword).Password}
+    $headers.Authorization = "Bearer $($session.accessToken)"
+    $scope = "/companies/$CompanyId/sri"
+    if ($Action -eq 'Certificate') {
+        $certificatePath = Read-Host 'Ruta local del PKCS12 (fuera del repositorio)'
+        $file = Get-Item -LiteralPath $certificatePath
+        $repo = [System.IO.Path]::GetFullPath((Split-Path $PSScriptRoot -Parent)) + [System.IO.Path]::DirectorySeparatorChar
+        if ($file.FullName.StartsWith($repo,[StringComparison]::OrdinalIgnoreCase)) { throw 'Move the certificate outside the repository before continuing.' }
+        if ($file.Extension -notin @('.p12','.pfx') -or $file.Length -gt 1000000) { throw 'Invalid PKCS12 file.' }
+        $certificatePassword = Read-Host 'Password PKCS12 (entrada segura)' -AsSecureString
+        # Multipart exists only in process memory; never echo the request or write it to a file.
+        Invoke-RestMethod -Method Put -Uri "$base/api/v1$scope/certificate" -Headers $headers -TimeoutSec 75 -MaximumRedirection 0 -Form @{
+            file=$file; password=[System.Net.NetworkCredential]::new('', $certificatePassword).Password
+        } | Out-Null
+        Write-Output 'Certificado validado tecnicamente y almacenado cifrado. No se transmitio al SRI.'
+        return
+    }
+    $path = "$scope/invoices/$InvoiceId"
+    $invoice = Api GET $path $null
+    if ($invoice.environment -ne 1) { throw 'Only SRI certification environment 1 is permitted.' }
+    switch ($Action) {
+        'Sign' {
+            $result = Api POST "$path/sign" $null
+            Write-Output "Estado: $($result.status). Firma local; no se solicito recepcion."
+        }
+        'Submit' {
+            if ($invoice.status -notin @('SIGNED','RETRY_PENDING','RECEIVED')) { throw 'Sign offline first, or query an already authorized invoice.' }
+            $raw = Invoke-WebRequest -Uri "$base/api/v1$path/artifacts/GENERATED" -Headers $headers -TimeoutSec 30 -MaximumRedirection 0
+            $xml = ReadInvoiceXml $raw.Content
+            if ($xml.factura.infoTributaria.ambiente -ne '1' -or $xml.factura.infoTributaria.claveAcceso -ne $invoice.accessKey) { throw 'Invoice context mismatch.' }
+            $ruc = [string]$xml.factura.infoTributaria.ruc
+            Write-Output "AMBIENTE: PRUEBAS / CERTIFICACION; TIPO: FACTURA"
+            Write-Output "RUC: $($ruc.Substring(0,3))*******$($ruc.Substring(10)); NUMERO: $($xml.factura.infoTributaria.estab)-$($invoice.emissionPoint)-$('{0:D9}' -f [long]$invoice.sequence)"
+            Write-Output "CLAVE: $($invoice.accessKey); TOTAL: $($xml.factura.infoFactura.importeTotal) USD"
+            Write-Output 'Confirme previamente regimen soportado, tarifas por vigencia, habilitacion y representacion del firmante. Esta accion puede transmitir datos al SRI.'
+            $confirmation = Read-Host "Escriba EMITIR PRUEBAS $($invoice.accessKey) para autorizar"
+            if ($confirmation -cne "EMITIR PRUEBAS $($invoice.accessKey)") { throw 'Transmission cancelled: confirmation did not match.' }
+            $result = Api POST "$path/process" $null
+            Write-Output "Estado: $($result.status). RECIBIDA no equivale a AUTORIZADO. Use Query con el mismo InvoiceId."
+        }
+        'Query' {
+            $result = Api POST "$path/authorization-query" $null
+            Write-Output "Estado: $($result.status). Esta operacion nunca envia a recepcion. Respete nextAttempt antes de repetir."
+        }
+        'Download' {
+            if ($invoice.status -ne 'AUTHORIZED') { throw 'Official authorization is required for the evidence package.' }
+            $folder = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) ('Facturacion/Certification/Evidence/'+[guid]::NewGuid().ToString('N'))
+            New-Item -ItemType Directory -Path $folder | Out-Null
+            foreach ($artifact in @('GENERATED','SIGNED','AUTHORIZATION')) {
+                Invoke-WebRequest -Uri "$base/api/v1$path/artifacts/$artifact" -Headers $headers -TimeoutSec 30 -MaximumRedirection 0 -OutFile (Join-Path $folder "$artifact.xml")
+            }
+            Invoke-WebRequest -Uri "$base/api/v1$path/ride" -Headers $headers -TimeoutSec 30 -MaximumRedirection 0 -OutFile (Join-Path $folder 'ride.html')
+            Get-ChildItem -LiteralPath $folder -File | Get-FileHash -Algorithm SHA256 | Select-Object @{Name='File';Expression={Split-Path $_.Path -Leaf}},Hash | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $folder 'sha256.json')
+            Write-Output "Evidencias privadas en $folder. No subirlas a Git ni adjuntarlas a chats."
+        }
+    }
+} catch {
+    # PowerShell HTTP exceptions can include submitted bodies. Emit no raw exception.
+    Write-Error 'Operacion no completada. No repita la emision con otra clave. Revise estado por Query y diagnosticos saneados del backend.' -ErrorAction Continue
+    exit 1
+} finally {
+    if ($session) { try { Api POST '/auth/logout' $null | Out-Null } catch { } }
+    $headers.Clear()
+    if ($loginPassword) { $loginPassword.Dispose() }
+    if ($certificatePassword) { $certificatePassword.Dispose() }
+    $session=$null
+}

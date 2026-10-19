@@ -33,7 +33,7 @@ del informe parcial. No equivale a autorización de operación productiva.
 - MFA y recuperación de contraseña por correo no forman parte de este corte. Cambio de
   contraseña autenticado, sesiones visibles/revocables e invitaciones con aceptación sí existen.
 - Separar credenciales de migración/runtime en despliegue y aplicar mínimos privilegios.
-- Respaldar y ensayar restauración de DB junto con la clave de cifrado de certificados.
+- Restore automatizado sintético verificado (2026-10-19); falta ensayo operativo con un respaldo completo de instalación y recuperación externa de clave maestra.
 - Definir retención/limpieza de sesiones vencidas, operation_keys, intentos SRI y auditoría;
   la implementación conserva historial. Medir crecimiento y planificar particiones/archivado.
 - Medir carga real, latencia y dimensionamiento. Consultas tienen índices, límites y paginación,
@@ -56,6 +56,7 @@ como log ignorado; vigilar recurrencia y validar el JDK de la plataforma de desp
 
 ## Migraciones de instalaciones existentes
 
-V1–V7 se conservaron. Hay prueba de actualización V7 -> V16 con datos preservados y validación
+V1–V7 se conservaron. Hay prueba de actualización V7 -> V17 con datos preservados y validación
 Flyway. Para instalaciones anteriores revisar MIGRATION-PREFLIGHT; inconsistencias históricas
 no se corrigen concediendo permisos o borrando datos automáticamente.
+

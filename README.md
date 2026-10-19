@@ -17,6 +17,8 @@ Hibernate mantiene ddl-auto=validate. No reescribir migraciones aplicadas.
 - [Despliegue](docs/development/DEPLOYMENT.md)
 - [OpenAPI exportado](docs/api/openapi.json)
 - [Deuda técnica y módulos pendientes](docs/development/TECHNICAL-DEBT.md)
+- [Certificación local controlada en Windows](docs/development/CERTIFICATION-WINDOWS.md)
+- [Auditoría de certificación y backlog vigente](docs/development/AUDIT-2026-10-18.md)
 
 Implementados: organización/seguridad, clientes, catálogo, inventario, proveedores,
 compras/recepciones, cotizaciones/pedidos/ventas, pagos, reportes y facturas SRI domésticas
