@@ -1,5 +1,12 @@
 # Scrum — estado vigente
 
+## Diagnóstico SRI verificado 2026-10-19
+
+126 pruebas sin fallos/errores/omitidas, 85,30 % líneas y 65,77 % ramas.
+V18 aplicada desde vacío y upgrade V7; Docker/HTTP PASS y OpenAPI actualizado.
+[Historia, criterios, resultados y retrospectiva](SRI-DIAGNOSTICS-2026-10-19.md).
+Sprints D/E avanzan; aceptación oficial permanece pendiente.
+
 ## Incremento firma y respuestas SRI verificado 2026-10-19
 
 122 pruebas Java, 0 fallos/errores/omitidas; 85,21 % líneas y 65,54 % ramas.

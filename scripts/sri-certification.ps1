@@ -100,6 +100,10 @@ try {
         'Query' {
             $result = Api POST "$path/authorization-query" $null
             Write-Output "Estado: $($result.status). Esta operacion nunca envia a recepcion. Respete nextAttempt antes de repetir."
+            $history = Api GET "$path/attempts?page=0&size=20" $null
+            foreach($attempt in $history) {
+                Write-Output "Intento $($attempt.id): $($attempt.phase) / $($attempt.outcome); fecha=$($attempt.occurredAt); codigos=$($attempt.messageCodes -join ','); respuesta legible=$($attempt.responseReadable)"
+            }
         }
         'Download' {
             if ($invoice.status -ne 'AUTHORIZED') { throw 'Official authorization is required for the evidence package.' }

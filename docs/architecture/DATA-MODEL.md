@@ -14,6 +14,9 @@ V1–V3 originales conservadas. Nuevas migraciones:
 | V10 | Proveedores, documentos comerciales, líneas y recepciones con FKs empresariales |
 | V11 | Métodos de pago y pagos/reversos; control de saldo |
 | V12 | Configuración/certificados cifrados SRI, secuenciales, XML e intentos |
+| V13–V16 | Roles operativos, invitaciones, direcciones y auditor según las migraciones versionadas |
+| V17 | Actor/fecha de inicio SRI, número/fecha de autorización e índice de reintentos iniciados |
+| V18 | Índice empresarial del historial de intentos SRI por factura e identificador descendente |
 
 ```mermaid
 erDiagram

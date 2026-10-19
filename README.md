@@ -91,6 +91,8 @@ Authorization: Bearer accessToken.
 - Catálogo `/companies/{company}/catalog`, inventario `/inventory`, proveedores `/suppliers`.
 - Documentos `/documents`: PURCHASE/QUOTE/ORDER/SALE, confirmación, recepción y conversión.
 - Pagos `/payments`, reportes `/reports`, facturación `/sri`; ver contratos operativos.
+- Diagnósticos SRI `/sri/invoices/{id}/processing` y `/attempts`: lectura autorizada
+  por empresa/sucursal, sin transmitir al SRI ni exponer cuerpos SOAP.
 - Sesiones `/me/sessions` y cambio de contraseña `/me/password`.
 
 Bootstrap crea solo la primera identidad. Al crear su empresa recibe COMPANY_ADMIN.

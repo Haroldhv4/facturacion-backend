@@ -101,3 +101,12 @@ Liberation Sans incluida y embebida. Fuente de versión: https://pdfbox.apache.o
 Se conservan valores del XML y autorización; cada página indica pruebas y número de factura.
 La clave permanece textual. Ficha SRI 2.34, numerales 9.19–9.21: código de barras opcional.
 No se presenta la revisión visual sintética como aprobación tributaria oficial.
+# Diagnósticos SRI sin retransmisión
+
+`GET /api/v1/companies/{company}/sri/invoices/{id}/processing` consulta actor/fecha
+de inicio y número/fecha de autorización. `GET .../attempts?page=0&size=20` devuelve
+intentos en orden descendente con fase, resultado, fecha y códigos oficiales presentes.
+Requieren `sri:read` y acceso a la sucursal; no cambian estado ni invocan servicios SRI.
+No contienen cuerpos SOAP ni mensajes libres potencialmente privados. `responseReadable`
+es false si no hubo XML o era inválido. Los detalles están en
+[diagnósticos](../development/SRI-DIAGNOSTICS-2026-10-19.md).

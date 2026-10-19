@@ -122,8 +122,11 @@ No hay creación anónima de usuarios. Bootstrap es opt-in por configuración, s
 sin usuarios. La administración requiere user:manage dentro de la empresa autorizada.
 
 Un `companyId` recibido del cliente nunca basta para autorizar datos empresariales.
-El alcance probado es organización y clientes; los dominios futuros requieren sus propias
-consultas contextualizadas y pruebas negativas. Ver DATA-MODEL.md y ADR-006.
+Las pruebas actuales cubren además catálogo, inventario, compras, comercial, pagos,
+reportes y facturación doméstica SRI. Cada consulta de factura y de su historial exige
+permiso empresarial y acceso a sucursal. Ver DATA-MODEL.md, ADR-006, ADR-007,
+ADR-008 y los incrementos recientes enlazados desde development/SCRUM.md.
+La cobertura local no sustituye la certificación oficial ni una evaluación de producción.
 
 ## Decisiones relacionadas
 

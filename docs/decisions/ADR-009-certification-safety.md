@@ -35,3 +35,15 @@ Scripts locales guardan secretos con DPAPI del usuario Windows, fuera del reposi
 variables de contenedor son accesibles a administradores de Docker. Se requiere respaldo
 seguro separado de la clave AES. Rotación automática y gestor de secretos productivo no
 se consideran implementados por este procedimiento local.
+
+## Ampliación 2026-10-19
+
+RIDE PDF servidor implementado, sujeto a autorización y alcance empresarial/sucursal,
+con marca visible de pruebas. HTML permanece disponible. La verificación independiente
+.NET utiliza una huella pública fijada localmente; el certificado sintético se usa solo
+en pruebas. Esto no sustituye aceptación oficial ni valida la representación del firmante.
+
+Los metadatos V17 ahora tienen una consulta API local protegida. El historial de intentos
+devuelve códigos numéricos acotados y estado/fecha; se excluyen cuerpos SOAP y texto libre
+porque pueden contener datos fiscales privados. V18 indexa el patrón de consulta por
+empresa/factura/id sin cambiar documentos históricos. Consultar no inicia procesamiento.

@@ -39,6 +39,14 @@ import java.time.OffsetDateTime;
  @Transactional(readOnly=true)public Invoice get(UUID company,UUID id){var invoice=repo.get(company,id,false);access.require(company,invoice.branchId(),"sri:read");return invoice;}
  @Transactional(readOnly=true)public List<Invoice> list(UUID company,UUID branch,int page,int size){access.require(company,branch,"sri:read");PageResponse.validate(page,size);return repo.list(company,branch,page,size);}
  @Transactional(readOnly=true)public String artifact(UUID company,UUID id,Artifact type){get(company,id);return repo.artifact(company,id,type);}
+ @Transactional(readOnly=true)public Processing processing(UUID company,UUID id){get(company,id);return repo.processing(company,id);}
+ @Transactional(readOnly=true)public List<Attempt> attempts(UUID company,UUID id,int page,int size){get(company,id);PageResponse.validate(page,size);return repo.attempts(company,id,page,size).stream().map(row->{
+  var codes=new LinkedHashSet<String>();boolean readable=false;
+  if(row.response()!=null)try{var nodes=SecureXml.parse(row.response()).getElementsByTagNameNS("*","identificador");
+   for(int i=0;i<nodes.getLength()&&codes.size()<20;i++){String code=nodes.item(i).getTextContent().trim();if(code.matches("[0-9]{1,6}"))codes.add(code);}readable=true;
+  }catch(IllegalArgumentException e){/* Historical malformed responses remain evidence, never API payloads. */}
+  return new Attempt(row.id(),row.phase(),row.outcome(),row.occurredAt(),List.copyOf(codes),readable);
+ }).toList();}
  public Invoice sign(UUID company,UUID id){var invoice=repo.get(company,id,true);access.require(company,invoice.branchId(),"sri:write");signLocked(company,id,invoice);return repo.get(company,id,false);}
  @Transactional(propagation=org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
  public Invoice process(UUID company,UUID id){

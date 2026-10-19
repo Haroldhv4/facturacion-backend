@@ -7,7 +7,8 @@ del informe parcial. No equivale a autorización de operación productiva.
 ## Dependencias externas reales
 
 - Pruebas oficiales SRI con emisor habilitado, certificado legítimo y datos tributarios reales.
-- Confirmación del régimen del emisor y del RUC del proveedor del software.
+- Régimen declarado por el propietario: general, sin contribuyente especial ni agente
+  de retención. Falta contraste local con registro vigente y RUC del proveedor del software.
 - Aprovisionamiento estable de secretos, TLS, DNS, respaldos y políticas de recuperación.
 - Retención legal/operativa de documentos, auditoría y datos personales; no se borraron datos
   de instalaciones existentes ni se impuso una política de purga sin decisión del responsable.
@@ -57,7 +58,7 @@ como log ignorado; vigilar recurrencia y validar el JDK de la plataforma de desp
 
 ## Migraciones de instalaciones existentes
 
-V1–V7 se conservaron. Hay prueba de actualización V7 -> V17 con datos preservados y validación
+V1–V7 se conservaron. Hay prueba de actualización V7 -> V18 con datos preservados y validación
 Flyway. Para instalaciones anteriores revisar MIGRATION-PREFLIGHT; inconsistencias históricas
 no se corrigen concediendo permisos o borrando datos automáticamente.
 

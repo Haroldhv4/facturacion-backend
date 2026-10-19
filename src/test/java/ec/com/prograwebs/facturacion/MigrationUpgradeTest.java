@@ -12,7 +12,7 @@ class MigrationUpgradeTest extends PostgresTestSupport {
   Flyway.configure().dataSource(url,POSTGRES.getUsername(),POSTGRES.getPassword()).target("7").load().migrate();
   UUID company=UUID.randomUUID();
   try(var connection=DriverManager.getConnection(url,POSTGRES.getUsername(),POSTGRES.getPassword());var statement=connection.prepareStatement("INSERT INTO app.companies(id,ruc,legal_name,status,created_at,updated_at) VALUES(?,'1799999999001','Preserved','ACTIVE',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)")){statement.setObject(1,company);statement.executeUpdate();}
-  var flyway=Flyway.configure().dataSource(url,POSTGRES.getUsername(),POSTGRES.getPassword()).load();assertEquals(10,flyway.migrate().migrationsExecuted);flyway.validate();
+  var flyway=Flyway.configure().dataSource(url,POSTGRES.getUsername(),POSTGRES.getPassword()).load();assertEquals(11,flyway.migrate().migrationsExecuted);flyway.validate();
   try(var connection=DriverManager.getConnection(url,POSTGRES.getUsername(),POSTGRES.getPassword());var statement=connection.prepareStatement("SELECT legal_name,version FROM app.companies WHERE id=?")){statement.setObject(1,company);try(var rows=statement.executeQuery()){assertTrue(rows.next());assertEquals("Preserved",rows.getString(1));assertEquals(0,rows.getLong(2));}}
  }
 }

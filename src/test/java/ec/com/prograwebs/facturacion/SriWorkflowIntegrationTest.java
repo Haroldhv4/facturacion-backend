@@ -35,6 +35,44 @@ class SriWorkflowIntegrationTest extends CommercialTestSupport {
   when(gateway.authorize(anyInt(),anyString())).thenReturn(new SriGateway.Reply("PENDING","<RespuestaAutorizacionComprobante><numeroComprobantes>0</numeroComprobantes></RespuestaAutorizacionComprobante>"));
  }
  Issue issue(){return new Issue(UUID.randomUUID(),sale,1,method);}
+ @Test void diagnosticHistoryIsPagedAndDoesNotExposeResponseBodies()throws Exception{
+  var invoice=sri.issue(company,issue());
+  assertNull(sri.processing(company,invoice.id()).initiatedBy());
+  db.update("INSERT INTO app.sri_attempts(company_id,invoice_id,phase,outcome,response_xml) VALUES(?,?,'RECEPTION','DEVUELTA',?)",company,invoice.id(),"<r><identificador>35</identificador><mensaje>PRIVATE-BUYER</mensaje><identificador>1799999999001</identificador><identificador>35</identificador></r>");
+  db.update("INSERT INTO app.sri_attempts(company_id,invoice_id,phase,outcome,response_xml) VALUES(?,?,'TRANSPORT','RETRY_PENDING',NULL)",company,invoice.id());
+  var newest=sri.attempts(company,invoice.id(),0,1).getFirst();assertFalse(newest.responseReadable());
+  var previous=sri.attempts(company,invoice.id(),1,1).getFirst();assertTrue(previous.responseReadable());assertEquals(List.of("35"),previous.messageCodes());assertTrue(newest.id()>previous.id());
+  assertTrue(sri.attempts(company,invoice.id(),2,1).isEmpty());
+  assertThrows(IllegalArgumentException.class,()->sri.attempts(company,invoice.id(),-1,20));
+  assertThrows(IllegalArgumentException.class,()->sri.attempts(company,invoice.id(),0,101));
+  String route="/api/v1/companies/"+company+"/sri/invoices/"+invoice.id()+"/attempts";
+  var response=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(route).header("Authorization",bearer)).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk()).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("Cache-Control","no-store")).andReturn().getResponse().getContentAsString();
+  assertFalse(response.contains("PRIVATE-BUYER"));assertFalse(response.contains("1799999999001"));assertFalse(response.contains("response_xml"));
+  mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(route.replace(company.toString(),foreign.toString())).header("Authorization",bearer)).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isNotFound());
+ }
+ @Test void diagnosticsRejectOtherBranchesAndMissingPermission(){
+  var invoice=sri.issue(company,issue());
+  assertThrows(NotFoundException.class,()->sri.processing(foreign,invoice.id()));
+  assertThrows(NotFoundException.class,()->sri.attempts(foreign,invoice.id(),0,20));
+  UUID role=UUID.randomUUID();db.update("INSERT INTO app.roles(id,code,name) VALUES(?,?,?)",role,role.toString(),"SRI reader");
+  db.update("INSERT INTO app.role_permissions SELECT ?,id FROM app.permissions WHERE code='sri:read'",role);
+  db.update("DELETE FROM app.company_user_roles WHERE user_id=? AND company_id=?",actor,company);grants.assignRole(actor,company,role);grants.assignBranch(actor,company,secondBranch);
+  assertThrows(org.springframework.security.access.AccessDeniedException.class,()->sri.attempts(company,invoice.id(),0,20));
+  assertThrows(org.springframework.security.access.AccessDeniedException.class,()->sri.processing(company,invoice.id()));
+  grants.assignBranch(actor,company,branch);assertTrue(sri.attempts(company,invoice.id(),0,20).isEmpty());
+  db.update("DELETE FROM app.role_permissions WHERE role_id=?",role);
+  assertThrows(org.springframework.security.access.AccessDeniedException.class,()->sri.processing(company,invoice.id()));
+ }
+ @Test void processingMetadataPreservesActorAndAuthorization(){
+  var invoice=sri.issue(company,issue());when(gateway.authorize(1,invoice.accessKey())).thenReturn(new SriGateway.Reply("AUTORIZADO",authorization(invoice.accessKey())));
+  sri.process(company,invoice.id());var metadata=sri.processing(company,invoice.id());
+  assertEquals(actor,metadata.initiatedBy());assertNotNull(metadata.initiatedAt());assertEquals(invoice.accessKey(),metadata.authorizationNumber());assertNotNull(metadata.authorizedAt());
+ }
+ @Test void malformedHistoricDiagnosticCannotResolveExternalEntities(){
+  var invoice=sri.issue(company,issue());
+  db.update("INSERT INTO app.sri_attempts(company_id,invoice_id,phase,outcome,response_xml) VALUES(?,?,'AUTHORIZATION','PENDING',?)",company,invoice.id(),"<!DOCTYPE r [<!ENTITY ex SYSTEM 'http://127.0.0.1:9/private'>]><r><identificador>&ex;</identificador></r>");
+  var attempt=sri.attempts(company,invoice.id(),0,20).getFirst();assertFalse(attempt.responseReadable());assertTrue(attempt.messageCodes().isEmpty());
+ }
  @Test void pdfDownloadRequiresAuthorizationAndTenantAccess()throws Exception{
   var invoice=sri.issue(company,issue());String route="/api/v1/companies/"+company+"/sri/invoices/"+invoice.id()+"/ride.pdf";
   mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(route).header("Authorization",bearer)).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isConflict());

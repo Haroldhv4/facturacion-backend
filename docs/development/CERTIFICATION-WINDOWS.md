@@ -106,6 +106,12 @@ Query jamás llama recepción ni genera otra factura. Si queda RETRY_PENDING, in
 antes de ejecutar Submit de nuevo con confirmación; el mismo XML firmado se conserva.
 No automatizar Submit en CI ni en tareas programadas.
 
+Query muestra los últimos veinte intentos con fase, resultado y códigos numéricos SRI.
+La consulta de historial `GET .../invoices/{id}/attempts` y metadatos
+`GET .../invoices/{id}/processing` es local, sin conexión externa. Los mensajes SOAP
+de texto libre no se vuelcan a consola porque pueden contener datos del contribuyente.
+Consultar [contrato y límites del diagnóstico](SRI-DIAGNOSTICS-2026-10-19.md).
+
 Solo después de AUTHORIZED:
 
 ```powershell

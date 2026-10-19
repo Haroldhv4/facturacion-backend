@@ -8,4 +8,7 @@ public final class SriContracts {
  public record Issue(@NotNull UUID requestId,@NotNull UUID saleId,@Min(1)@Max(2)int environment,@NotNull UUID paymentMethodId){}
  public record Invoice(UUID id,UUID branchId,UUID saleId,int environment,String emissionPoint,long sequence,String accessKey,String status,int attempts,OffsetDateTime nextAttempt,OffsetDateTime createdAt){}
  public enum Artifact {GENERATED,SIGNED,AUTHORIZATION}
+ public record Processing(UUID initiatedBy,OffsetDateTime initiatedAt,String authorizationNumber,OffsetDateTime authorizedAt){}
+ @io.swagger.v3.oas.annotations.media.Schema(name="SriAttempt")
+ public record Attempt(long id,String phase,String outcome,OffsetDateTime occurredAt,java.util.List<String> messageCodes,boolean responseReadable){}
 }

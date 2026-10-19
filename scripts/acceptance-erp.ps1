@@ -43,6 +43,10 @@ $issue=@{requestId=(Key);saleId=$sale.id;environment=1;paymentMethodId=$method.i
 $invoice=Api Post '/sri/invoices' $issue
 $replay=Api Post '/sri/invoices' $issue
 if($invoice.id -ne $replay.id -or $invoice.accessKey.Length -ne 49){throw 'SRI idempotency failed'}
+$processing=Api Get "/sri/invoices/$($invoice.id)/processing" $null
+if($processing.initiatedBy -or $processing.authorizationNumber){throw 'Unprocessed invoice has processing metadata'}
+$attempts=Api Get "/sri/invoices/$($invoice.id)/attempts?page=0&size=1" $null
+if($null -ne $attempts -and @($attempts).Count -ne 0){throw 'Unprocessed invoice has transport attempts'}
 $xml=Invoke-WebRequest "$Base/api/v1/companies/$Company/sri/invoices/$($invoice.id)/artifacts/GENERATED" -Headers @{Authorization="Bearer $Token"}
 if(!$xml.Content.Contains('RUC Proveedor')){throw 'SRI XML failed'}
 $rideDenied=$false
@@ -56,7 +60,7 @@ if(!($roles | Where-Object code -eq 'CASHIER')){throw 'Operational role catalog 
 $audit=Api Get '/audit?size=100' $null
 if(!($audit.content | Where-Object operation -eq 'payment.post')){throw 'Payment audit missing'}
 $other=Invoke-RestMethod "$Base/api/v1/companies" -Method Post -Headers @{Authorization="Bearer $Token"} -ContentType 'application/json' -Body (@{ruc='1799999999005';legalName='Other ERP tenant'} | ConvertTo-Json)
-foreach($path in @("/catalog/products/$($product.id)","/documents/$($sale.id)","/inventory/warehouses/$($warehouse.id)/stock","/sri/invoices/$($invoice.id)","/sri/invoices/$($invoice.id)/ride.pdf","/payments/documents/$($sale.id)")){
+foreach($path in @("/catalog/products/$($product.id)","/documents/$($sale.id)","/inventory/warehouses/$($warehouse.id)/stock","/sri/invoices/$($invoice.id)","/sri/invoices/$($invoice.id)/ride.pdf","/sri/invoices/$($invoice.id)/processing","/sri/invoices/$($invoice.id)/attempts","/payments/documents/$($sale.id)")){
  $denied=$false
  try{Invoke-RestMethod "$Base/api/v1/companies/$($other.id)$path" -Headers @{Authorization="Bearer $Token"} | Out-Null}catch{if([int]$_.Exception.Response.StatusCode -eq 404){$denied=$true}else{throw}}
  if(!$denied){throw "Cross-tenant resource exposed: $path"}
