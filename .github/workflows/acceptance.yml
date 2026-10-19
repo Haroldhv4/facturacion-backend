@@ -1,0 +1,42 @@
+name: Backend acceptance (manual)
+
+# Deliberately opt-in: private-repository runner usage may consume billed minutes.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SRI_NETWORK_ENABLED: 'false'
+      SRI_PRODUCTION_ENABLED: 'false'
+      SRI_WORKER_ENABLED: 'false'
+      SRI_ENCRYPTION_KEY: ''
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - name: Full Java and PostgreSQL suite
+        run: bash ./mvnw --batch-mode clean test verify
+      - name: Disposable Docker and real HTTP acceptance
+        shell: pwsh
+        run: ./scripts/acceptance.ps1
+      - name: Preserve synthetic test evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: backend-acceptance
+          retention-days: 7
+          path: |
+            target/surefire-reports/*.xml
+            target/site/jacoco/
+            target/ride-preview/

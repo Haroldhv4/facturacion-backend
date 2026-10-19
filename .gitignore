@@ -38,3 +38,5 @@ build/
 *.pfx
 target-*.log
 /target-sri-reference/
+hs_err_pid*.log
+replay_pid*.log

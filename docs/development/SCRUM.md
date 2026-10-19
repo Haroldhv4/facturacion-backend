@@ -1,5 +1,12 @@
 # Scrum — estado vigente
 
+## Incremento RIDE verificado 2026-10-19
+
+117 pruebas, 0 fallos/errores/omitidas; 85,04 % líneas y 64,84 % ramas.
+Docker/HTTP y smoke local de 40 reportes concurrentes: PASS.
+[Historias, cambios, defectos, evidencia y retrospectiva](RIDE-INCREMENT-2026-10-19.md).
+C/D y F avanzan; no se cierran los pendientes generales ni la validación oficial.
+
 ## Incremento verificado 2026-10-19
 
 Sprint A completado localmente; C/D, B, E y F continúan abiertos.
@@ -66,5 +73,6 @@ ADR-007 y ADR-008 documentan persistencia operativa, firma, reintentos y límite
 Certificado válido y datos reales del emisor/proveedor; habilitación y aceptación oficial
 SRI; infraestructura productiva, TLS, secretos y políticas de respaldo. No se operó producción,
 no se enviaron comprobantes reales y no se incorporaron secretos al repositorio.
+
 
 

@@ -1,4 +1,4 @@
-param([int]$AppPort = 18089, [int]$DbPort = 55439, [switch]$ExportOpenApi)
+param([int]$AppPort = 18089, [int]$DbPort = 55439, [switch]$ExportOpenApi, [switch]$LoadSmoke)
 $ErrorActionPreference = 'Stop'
 $project = 'facturacion-acceptance-' + [guid]::NewGuid().ToString('N').Substring(0,12)
 $root = Split-Path $PSScriptRoot -Parent
@@ -58,6 +58,7 @@ try {
     $customerPage=Request Get "/api/v1/companies/$($company.id)/customers?size=1" $null $session.accessToken
     if ($customerPage.totalElements -ne 1) { throw 'Customer pagination failed' }
     & "$PSScriptRoot/acceptance-erp.ps1" -Base $base -Token $session.accessToken -Company $company.id -Branch $branch.id -Customer $customer.id
+    if($LoadSmoke){ & "$PSScriptRoot/acceptance-load.ps1" -Base $base -Token $session.accessToken -Company $company.id -Branch $branch.id }
     $userPassword=[guid]::NewGuid().ToString('N')
     $user=Request Post '/api/v1/users' @{email='member@example.test';password=$userPassword;fullName='Member';companyId=$company.id} $session.accessToken
     $member=Request Post '/api/v1/auth/login' @{email='member@example.test';password=$userPassword} $null

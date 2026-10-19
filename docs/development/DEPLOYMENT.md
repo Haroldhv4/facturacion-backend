@@ -7,12 +7,12 @@ Java 25, PostgreSQL 18.6, imagen con usuario 10001. Instalación desde cero:
 ## Requisitos de despliegue
 
 - Suministrar DB_USERNAME/DB_PASSWORD fuera de Git; bootstrap solo para la primera identidad.
-- Mantener Hibernate ddl-auto=validate. Flyway aplica migraciones al inicio; no editar V1–V16.
+- Mantener Hibernate ddl-auto=validate. Flyway aplica migraciones al inicio; no editar migraciones aplicadas (V1–V17).
 - Publicar mediante ingreso HTTPS y orígenes CORS explícitos. Compose liga puertos a loopback.
 - Restringir acceso a PostgreSQL, certificados, clave maestra y respaldos; evitar imprimir entorno.
 - Definir límites por IP/volumen, métricas, alarmas y retención acordes con la operación.
 - Para SRI: certificado legítimo y clave AES externa estable; primero ambiente de pruebas.
-  SRI_PRODUCTION_ENABLED permanece false hasta habilitación explícita del responsable.
+  SRI_PRODUCTION_ENABLED permanece false. Esta versión rechaza ambiente 2 incluso con el flag true.
 
 ## Actualizar una instalación
 
@@ -48,8 +48,7 @@ No se afirma que se haya ensayado un respaldo/restauración de datos productivos
 
 ## Operación SRI
 
-`SRI_NETWORK_ENABLED` habilita transporte, `SRI_PRODUCTION_ENABLED` agrega barrera de
-producción y `SRI_WORKER_ENABLED` activa reintentos. `/process` inicia una factura firmada;
+`SRI_NETWORK_ENABLED` habilita únicamente certificación; producción está bloqueada en código. `SRI_WORKER_ENABLED` activa reintentos y permanece false en la prueba oficial controlada. `/process` inicia una factura firmada;
 la cola no inicia automáticamente facturas que nunca se procesaron. Espera predeterminada:
 60 segundos; máximo de backoff implementado 3.600 segundos. Worker: cada 30 segundos,
 hasta 10 tareas por ciclo. Una fila bloqueada no es reclamada por otro worker.

@@ -116,19 +116,27 @@ Las pruebas automáticas ya generan un PKCS12 efímero y verifican la firma y la
  de alteraciones. Los servicios SRI se simulan en la suite. Para validación oficial se requiere
 un certificado legítimo, emisor habilitado y configuración tributaria real fuera del repositorio.
 
-1. Aprovisionar una clave maestra AES de 32 bytes en Base64 en `SRI_ENCRYPTION_KEY`,
-   respaldada de forma segura y estable entre reinicios. No regenerarla si existen certificados
-   cifrados salvo que se planifique su reemplazo. No escribirla en Git.
-2. Configurar `SRI_NETWORK_ENABLED=true`, `SRI_WORKER_ENABLED=true`,
-   `SRI_PRODUCTION_ENABLED=false` y `SRI_RETRY_DELAY_SECONDS=60` en el entorno del backend.
-3. Reiniciar backend mediante Compose conservando el volumen. Usar HTTPS si no es localhost.
-4. PUT multipart `/sri/certificate` con `file` PKCS12 y `password`. Configurar rama de pruebas.
-5. POST `/sri/invoices/{id}/process`: firma e inicia recepción. Consultar estado; el worker
-   recupera autorización tras la espera. No generar otra factura al perder conexión.
-6. En AUTHORIZED descargar SIGNED, AUTHORIZATION y RIDE. RIDE de ambiente 1 indica que
-   carece de validez tributaria. Antes de AUTHORIZED su descarga se rechaza.
-7. Validar rechazo y reintentos con el contribuyente. Conservar evidencias oficiales.
-   Producción requiere decisión y habilitación del responsable; no se activó durante este trabajo.
+Seguir [CERTIFICATION-WINDOWS](CERTIFICATION-WINDOWS.md): instalación separada, entrada
+segura, firma offline, resumen y confirmación explícita antes de Submit. Worker apagado.
+Consultar la misma clave con Query; nunca crear otra factura por un timeout. Producción
+permanece bloqueada en código incluso si el flag se configura accidentalmente en true.
 
 El generador inicial admite factura doméstica con IVA explícito. Ver ADR-008 para límites
 tributarios y TECHNICAL-DEBT para riesgos operativos. No usarlo para regímenes no soportados.
+
+## CI opt-in
+
+Se incluye `.github/workflows/acceptance.yml` con Java 25, Testcontainers PostgreSQL,
+aceptación HTTP Docker y evidencias sintéticas (Surefire, JaCoCo, RIDE). Las acciones
+oficiales se fijan por SHA; permisos solo lectura y credenciales de checkout no persistidas.
+No recibe secretos ni habilita SRI. No se ejecuta al hacer push: solo workflow_dispatch.
+El propietario debe comprobar su cuota/costo de GitHub Actions antes de iniciarlo.
+La definición preparada no se cuenta como ejecución aprobada de CI remoto.
+
+## Smoke de carga local (PowerShell 7)
+
+`pwsh -NoProfile -File scripts/acceptance.ps1 -LoadSmoke` añade 40 lecturas de reportes,
+con cuatro clientes concurrentes, al entorno desechable. Verifica total 20 y un documento
+persistido en cada respuesta; escribe percentiles y errores en target/acceptance-load.json.
+Solo acepta loopback, no se usa contra producción. No prueba dimensionamiento con grandes
+volúmenes ni promete un SLA. CI preparado no lo ejecuta por defecto.
