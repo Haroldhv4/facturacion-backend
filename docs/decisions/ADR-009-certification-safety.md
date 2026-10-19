@@ -47,3 +47,10 @@ Los metadatos V17 ahora tienen una consulta API local protegida. El historial de
 devuelve códigos numéricos acotados y estado/fecha; se excluyen cuerpos SOAP y texto libre
 porque pueden contener datos fiscales privados. V18 indexa el patrón de consulta por
 empresa/factura/id sin cambiar documentos históricos. Consultar no inicia procesamiento.
+
+V19 exige declarar el perfil soportado y su intervalo antes de una nueva emisión.
+No se deriva régimen del RUC ni se aplica la declaración del propietario a otros
+inquilinos. La configuración vigente se bloquea durante la generación; los documentos
+existentes mantienen el XML y los replays no vuelven a calcularlo. Es una validación
+adicional incompatible para PUT de configuración; el frontend debe recoger la declaración
+explícita. No incorpora soporte para perfiles adicionales ni fija tarifas tributarias.

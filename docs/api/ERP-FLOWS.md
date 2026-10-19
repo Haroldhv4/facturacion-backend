@@ -6,6 +6,11 @@ autoriza acceso. Recursos operativos requieren permiso y sucursal asignada, salv
 
 ## Catálogo e inventario
 
+La configuración SRI requiere perfil fiscal y vigencia explícitos desde V19. Los
+clientes que enviaban únicamente ambiente/punto/direcciones deben añadir los campos
+descritos en [perfil fiscal](../development/FISCAL-PROFILE-2026-10-19.md). No asignar
+valores predeterminados sin declaración del responsable de la empresa.
+
 Ver [CATALOG-INVENTORY.md](CATALOG-INVENTORY.md). Configurar categorías, unidades,
 impuestos por vigencia y productos antes de documentos. No hay tarifas tributarias
 universales sembradas. Precio e impuestos se congelan en cada documento.

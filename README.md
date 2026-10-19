@@ -120,3 +120,7 @@ Producción requiere TLS, secretos administrados, backup/restauración y monitor
 además de pruebas oficiales SRI con datos/certificado del emisor. El adaptador inicial
 solo genera facturas domésticas con IVA explícito; no simula regímenes especiales.
 No almacenar certificados, passwords ni tokens en Git o logs.
+
+Desde V19, configurar explícitamente el perfil fiscal soportado y su vigencia antes
+de emitir nuevas facturas. Las configuraciones antiguas no se completan por inferencia.
+Ver [compatibilidad del contrato](docs/development/FISCAL-PROFILE-2026-10-19.md).

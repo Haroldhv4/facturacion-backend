@@ -58,7 +58,7 @@ como log ignorado; vigilar recurrencia y validar el JDK de la plataforma de desp
 
 ## Migraciones de instalaciones existentes
 
-V1–V7 se conservaron. Hay prueba de actualización V7 -> V18 con datos preservados y validación
+V1–V7 se conservaron. Hay prueba de actualización V7 -> V19 con datos preservados y validación
 Flyway. Para instalaciones anteriores revisar MIGRATION-PREFLIGHT; inconsistencias históricas
 no se corrigen concediendo permisos o borrando datos automáticamente.
 

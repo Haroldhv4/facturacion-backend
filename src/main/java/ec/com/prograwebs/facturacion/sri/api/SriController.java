@@ -9,6 +9,7 @@ import org.springframework.http.HttpStatus;
 @RestController @RequestMapping("/api/v1/companies/{company}/sri") public class SriController {
  private final SriService service;private final ec.com.prograwebs.facturacion.sri.application.RideService renderer;public SriController(SriService service,ec.com.prograwebs.facturacion.sri.application.RideService renderer){this.service=service;this.renderer=renderer;}
  @PutMapping("/branches/{branch}/configuration") @ResponseStatus(HttpStatus.NO_CONTENT)public void config(@PathVariable UUID company,@PathVariable UUID branch,@Valid @RequestBody Config r){service.configure(company,branch,r);}
+ @GetMapping("/branches/{branch}/configuration")public Config configuration(@PathVariable UUID company,@PathVariable UUID branch,@RequestParam(defaultValue="1")int environment){return service.configuration(company,branch,environment);}
  @PutMapping(value="/certificate",consumes="multipart/form-data") @ResponseStatus(HttpStatus.NO_CONTENT)public void certificate(@PathVariable UUID company,@RequestPart("file")MultipartFile file,@RequestPart("password")String password)throws java.io.IOException{service.certificate(company,file.getBytes(),password.toCharArray());}
  @PostMapping("/invoices") @ResponseStatus(HttpStatus.CREATED)public Invoice issue(@PathVariable UUID company,@Valid @RequestBody Issue r){return service.issue(company,r);}
  @GetMapping("/invoices/{id}")public Invoice get(@PathVariable UUID company,@PathVariable UUID id){return service.get(company,id);}

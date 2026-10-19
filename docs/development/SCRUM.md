@@ -1,5 +1,13 @@
 # Scrum — estado vigente
 
+## Perfil fiscal explícito verificado (C/E), 2026-10-19
+
+Declaración empresarial requerida para nuevas facturas, vigencia y preservación
+de XML históricos. V19 aditiva; no asigna perfiles automáticamente.
+[Historia, criterios y cambio de contrato](FISCAL-PROFILE-2026-10-19.md).
+130 pruebas, cero fallos/errores/omitidas; líneas 85,34 %, ramas 66,37 %.
+V1–V19 y upgrade V7–V19; Docker/HTTP PASS, OpenAPI exportado. Certificación oficial pendiente.
+
 ## Diagnóstico SRI verificado 2026-10-19
 
 126 pruebas sin fallos/errores/omitidas, 85,30 % líneas y 65,77 % ramas.

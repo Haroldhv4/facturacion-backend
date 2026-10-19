@@ -21,6 +21,8 @@ import static org.junit.jupiter.api.Assertions.*;
 @TestPropertySource(properties={"app.sri.encryption-key=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","app.sri.retry-delay-seconds=0"})
 class SriWorkflowIntegrationTest extends CommercialTestSupport {
  @Autowired SriService sri;@Autowired PaymentService payments;
+ @Autowired ec.com.prograwebs.facturacion.sri.infrastructure.SriRepository sriRepository;
+ @Autowired org.springframework.transaction.PlatformTransactionManager transactions;
  @MockitoBean SriGateway gateway;@MockitoBean XmlSigner signer;
  UUID sale,method;
  @BeforeEach void sriFixture(){
@@ -29,12 +31,52 @@ class SriWorkflowIntegrationTest extends CommercialTestSupport {
   inventory.adjust(company,warehouse,new Adjustment(UUID.randomUUID(),product,BigDecimal.TEN,BigDecimal.ONE,"Opening"));
   sale=documents.create(company,request(Kind.SALE,"1")).id();documents.confirm(company,sale,new Action(UUID.randomUUID()));
   method=payments.createMethod(company,new MethodRequest("TEST","Test","01",true)).id();
-  sri.configure(company,branch,new Config(1,"001","Quito","Quito",false,"1792146739001"));
+  sri.configure(company,branch,new Config(1,"001","Quito","Quito",false,"1792146739001",FiscalProfile.GENERAL_NON_SPECIAL_NON_WITHHOLDING,LocalDate.of(2000,1,1),null));
   when(signer.sign(anyString(),any(byte[].class),any(char[].class))).thenAnswer(a->a.getArgument(0));
   sri.certificate(company,new byte[]{1,2,3},"synthetic".toCharArray());
   when(gateway.authorize(anyInt(),anyString())).thenReturn(new SriGateway.Reply("PENDING","<RespuestaAutorizacionComprobante><numeroComprobantes>0</numeroComprobantes></RespuestaAutorizacionComprobante>"));
  }
  Issue issue(){return new Issue(UUID.randomUUID(),sale,1,method);}
+ @Test void issuerReadLocksConfigurationAgainstConcurrentChanges()throws Exception{
+  var locked=new CountDownLatch(1);var release=new CountDownLatch(1);
+  try(var pool=Executors.newSingleThreadExecutor()){
+   var reader=pool.submit(()->new org.springframework.transaction.support.TransactionTemplate(transactions).execute(status->{
+    sriRepository.issuer(company,branch,1,LocalDate.now());locked.countDown();
+    try{if(!release.await(15,TimeUnit.SECONDS))throw new IllegalStateException("Test release timeout");}catch(InterruptedException e){Thread.currentThread().interrupt();throw new IllegalStateException(e);}return true;
+   }));
+   try{assertTrue(locked.await(10,TimeUnit.SECONDS));
+    assertThrows(org.springframework.dao.DataAccessException.class,()->new org.springframework.transaction.support.TransactionTemplate(transactions).execute(status->{
+     db.execute("SET LOCAL lock_timeout='200ms'");sri.configure(company,branch,new Config(1,"002","Quito","Quito",false,"1792146739001",FiscalProfile.GENERAL_NON_SPECIAL_NON_WITHHOLDING,LocalDate.now(),null));return null;
+    }));
+   }finally{release.countDown();}
+   assertTrue(reader.get(10,TimeUnit.SECONDS));assertEquals("001",sri.configuration(company,branch,1).emissionPoint());
+  }
+ }
+ @Test void explicitFiscalProfileIsRequiredWithoutConsumingNumberOrIntent(){
+  var intent=issue();db.update("UPDATE app.sri_config SET fiscal_profile=NULL,fiscal_valid_from=NULL,fiscal_valid_to=NULL WHERE company_id=?",company);
+  assertNull(sri.configuration(company,branch,1).fiscalProfile());
+  assertThrows(ConflictException.class,()->sri.issue(company,intent));
+  assertEquals(0,db.queryForObject("SELECT count(*) FROM app.sri_sequences WHERE company_id=?",Integer.class,company));
+  sri.configure(company,branch,new Config(1,"001","Quito","Quito",false,"1792146739001",FiscalProfile.GENERAL_NON_SPECIAL_NON_WITHHOLDING,LocalDate.now(),LocalDate.now()));
+  assertEquals(1,sri.issue(company,intent).sequence());
+ }
+ @Test void fiscalValidityAndReplayPreserveHistoricalInvoice(){
+  var intent=issue();var invoice=sri.issue(company,intent);String original=sri.artifact(company,invoice.id(),Artifact.GENERATED);
+  sri.configure(company,branch,new Config(1,"001","Quito","Quito",false,"1792146739001",FiscalProfile.GENERAL_NON_SPECIAL_NON_WITHHOLDING,LocalDate.now().plusDays(1),null));
+  assertEquals(invoice.id(),sri.issue(company,intent).id());assertEquals(original,sri.artifact(company,invoice.id(),Artifact.GENERATED));
+  var another=documents.create(company,request(Kind.SALE,"1"));documents.confirm(company,another.id(),new Action(UUID.randomUUID()));
+  assertThrows(ConflictException.class,()->sri.issue(company,new Issue(UUID.randomUUID(),another.id(),1,method)));
+  sri.configure(company,branch,new Config(1,"001","Quito","Quito",false,"1792146739001",FiscalProfile.GENERAL_NON_SPECIAL_NON_WITHHOLDING,LocalDate.now().minusDays(2),LocalDate.now().minusDays(1)));
+  assertThrows(ConflictException.class,()->sri.issue(company,new Issue(UUID.randomUUID(),another.id(),1,method)));
+  assertThrows(IllegalArgumentException.class,()->sri.configure(company,branch,new Config(1,"001","Quito","Quito",false,"1792146739001",FiscalProfile.GENERAL_NON_SPECIAL_NON_WITHHOLDING,LocalDate.now(),LocalDate.now().minusDays(1))));
+ }
+ @Test void fiscalConfigurationHttpRequiresExplicitProfileAndTenantAccess()throws Exception{
+  String route="/api/v1/companies/"+company+"/sri/branches/"+branch+"/configuration";
+  mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(route).header("Authorization",bearer).contentType("application/json").content("{\"environment\":1,\"emissionPoint\":\"001\",\"matrixAddress\":\"Quito\",\"branchAddress\":\"Quito\",\"providerRuc\":\"1799999999001\"}"))
+   .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isBadRequest());
+  mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(route).header("Authorization",bearer)).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk()).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.fiscalProfile").value("GENERAL_NON_SPECIAL_NON_WITHHOLDING"));
+  mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(route.replace(company.toString(),foreign.toString())).header("Authorization",bearer)).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isNotFound());
+ }
  @Test void diagnosticHistoryIsPagedAndDoesNotExposeResponseBodies()throws Exception{
   var invoice=sri.issue(company,issue());
   assertNull(sri.processing(company,invoice.id()).initiatedBy());
@@ -119,7 +161,7 @@ class SriWorkflowIntegrationTest extends CommercialTestSupport {
   var invoice=sri.issue(company,issue());assertThrows(NotFoundException.class,()->sri.get(foreign,invoice.id()));
   assertThrows(NotFoundException.class,()->sri.artifact(foreign,invoice.id(),Artifact.GENERATED));
   assertThrows(NotFoundException.class,()->sri.process(foreign,invoice.id()));
-  assertThrows(NotFoundException.class,()->sri.configure(foreign,branch,new Config(1,"001","Quito","Quito",false,"1792146739001")));
+  assertThrows(NotFoundException.class,()->sri.configure(foreign,branch,new Config(1,"001","Quito","Quito",false,"1792146739001",FiscalProfile.GENERAL_NON_SPECIAL_NON_WITHHOLDING,LocalDate.of(2000,1,1),null)));
   verifyNoInteractions(gateway);
  }
  @Test void scheduledRetryUsesDurableQueue(){

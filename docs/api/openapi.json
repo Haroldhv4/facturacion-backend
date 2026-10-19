@@ -173,6 +173,54 @@
       }
     },
     "/api/v1/companies/{company}/sri/branches/{branch}/configuration": {
+      "get": {
+        "tags": [
+          "sri-controller"
+        ],
+        "operationId": "configuration",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "branch",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "environment",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Config"
+                }
+              }
+            }
+          }
+        }
+      },
       "put": {
         "tags": [
           "sri-controller"
@@ -4174,11 +4222,27 @@
             "type": "string",
             "minLength": 1,
             "pattern": "[0-9]{13}"
+          },
+          "fiscalProfile": {
+            "type": "string",
+            "enum": [
+              "GENERAL_NON_SPECIAL_NON_WITHHOLDING"
+            ]
+          },
+          "fiscalValidFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "fiscalValidTo": {
+            "type": "string",
+            "format": "date"
           }
         },
         "required": [
           "branchAddress",
           "emissionPoint",
+          "fiscalProfile",
+          "fiscalValidFrom",
           "matrixAddress",
           "providerRuc"
         ]

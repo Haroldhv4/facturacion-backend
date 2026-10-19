@@ -38,7 +38,9 @@ $balance=Api Get "/documents/$($sale.id)" $null
 if($balance.balance -ne 13){throw 'Payment balance failed'}
 $totals=Api Get "/reports/totals?branchId=$Branch&kind=SALE&from=$today&to=$today" $null
 if($totals.total -ne 20 -or $totals.documents -ne 1){throw 'Report reconciliation failed'}
-Api Put "/sri/branches/$Branch/configuration" @{environment=1;emissionPoint='001';matrixAddress='Quito';branchAddress='Quito';accountingRequired=$false;providerRuc='1799999999001'} | Out-Null
+Api Put "/sri/branches/$Branch/configuration" @{environment=1;emissionPoint='001';matrixAddress='Quito';branchAddress='Quito';accountingRequired=$false;providerRuc='1799999999001';fiscalProfile='GENERAL_NON_SPECIAL_NON_WITHHOLDING';fiscalValidFrom='2000-01-01'} | Out-Null
+$fiscal=Api Get "/sri/branches/$Branch/configuration?environment=1" $null
+if($fiscal.fiscalProfile -ne 'GENERAL_NON_SPECIAL_NON_WITHHOLDING' -or $fiscal.fiscalValidFrom -ne '2000-01-01'){throw 'Explicit synthetic fiscal profile was not persisted'}
 $issue=@{requestId=(Key);saleId=$sale.id;environment=1;paymentMethodId=$method.id}
 $invoice=Api Post '/sri/invoices' $issue
 $replay=Api Post '/sri/invoices' $issue

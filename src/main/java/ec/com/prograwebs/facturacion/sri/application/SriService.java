@@ -18,7 +18,7 @@ import java.time.OffsetDateTime;
 @Service @Transactional public class SriService {
  private final SriRepository repo;private final DocumentRepository documents;private final PaymentRepository payments;private final BranchAccess access;private final CompanyAccess companies;private final OperationRepository operations;private final InvoiceXml xml;private final XmlSigner signer;private final SecretCipher cipher;private final SriGateway gateway;private final int delay;private final org.springframework.transaction.support.TransactionTemplate transaction;
  public SriService(SriRepository repo,DocumentRepository documents,PaymentRepository payments,BranchAccess access,CompanyAccess companies,OperationRepository operations,InvoiceXml xml,XmlSigner signer,SecretCipher cipher,SriGateway gateway,@Value("${app.sri.retry-delay-seconds:60}")int delay,org.springframework.transaction.PlatformTransactionManager manager){this.repo=repo;this.documents=documents;this.payments=payments;this.access=access;this.companies=companies;this.operations=operations;this.xml=xml;this.signer=signer;this.cipher=cipher;this.gateway=gateway;this.delay=Math.max(0,delay);this.transaction=new org.springframework.transaction.support.TransactionTemplate(manager);}
- public void configure(UUID company,UUID branch,Config r){UUID actor=access.require(company,branch,"sri:write");repo.config(company,branch,r);operations.audit(actor,company,branch,"sri.configure",branch,r);}
+ public void configure(UUID company,UUID branch,Config r){UUID actor=access.require(company,branch,"sri:write");if(r.fiscalProfile()==null||r.fiscalValidFrom()==null||(r.fiscalValidTo()!=null&&r.fiscalValidTo().isBefore(r.fiscalValidFrom())))throw new IllegalArgumentException("Explicit fiscal profile and valid date interval required");repo.config(company,branch,r);operations.audit(actor,company,branch,"sri.configure",branch,r);}
  public void certificate(UUID company,byte[] bytes,char[] password){
   UUID actor=companies.require(company,"sri:write");if(bytes.length==0||bytes.length>1_000_000||password.length>256)throw new IllegalArgumentException("Invalid certificate size");
   try{signer.sign("<factura id=\"comprobante\"/>",bytes,password);
@@ -31,11 +31,12 @@ import java.time.OffsetDateTime;
   var sale=documents.get(company,r.saleId(),true);UUID actor=access.require(company,sale.branchId(),"sri:write");
   UUID previous=operations.reserve(company,r.requestId(),"sri.issue",r);if(previous!=null)return repo.get(company,previous,false);
   if(repo.forSale(company,sale.id(),r.environment()).isPresent())throw new ConflictException("Sale already has an electronic invoice in this environment");
-  var issuer=repo.issuer(company,sale.branchId(),r.environment());var payment=payments.method(company,r.paymentMethodId());if(!payment.active())throw new ConflictException("Inactive payment method");
+  var issuer=repo.issuer(company,sale.branchId(),r.environment(),sale.documentDate());var payment=payments.method(company,r.paymentMethodId());if(!payment.active())throw new ConflictException("Inactive payment method");
   long sequence=repo.sequence(company,sale.branchId(),r.environment(),issuer.emissionPoint());String numeric=String.format(Locale.ROOT,"%08d",new java.security.SecureRandom().nextInt(100_000_000));
   String key=AccessKey.invoice(sale.documentDate(),issuer.ruc(),r.environment(),issuer.establishment(),issuer.emissionPoint(),sequence,numeric);
   String generated=xml.generate(sale,issuer,r.environment(),sequence,key,payment.sriCode());UUID id=UUID.randomUUID();repo.create(company,sale.branchId(),id,r,issuer.emissionPoint(),sequence,key,generated);operations.complete(company,r.requestId(),id);operations.audit(actor,company,sale.branchId(),"sri.issue",id,Map.of("saleId",sale.id(),"accessKey",key));return repo.get(company,id,false);
  }
+ @Transactional(readOnly=true)public Config configuration(UUID company,UUID branch,int environment){access.require(company,branch,"sri:read");return repo.configuration(company,branch,environment);}
  @Transactional(readOnly=true)public Invoice get(UUID company,UUID id){var invoice=repo.get(company,id,false);access.require(company,invoice.branchId(),"sri:read");return invoice;}
  @Transactional(readOnly=true)public List<Invoice> list(UUID company,UUID branch,int page,int size){access.require(company,branch,"sri:read");PageResponse.validate(page,size);return repo.list(company,branch,page,size);}
  @Transactional(readOnly=true)public String artifact(UUID company,UUID id,Artifact type){get(company,id);return repo.artifact(company,id,type);}

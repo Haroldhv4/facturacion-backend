@@ -1,6 +1,7 @@
 # Aceptación reproducible del ERP
 
-Estado técnico y resultados: [informe 2026-10-07](ACCEPTANCE-REPORT-2026-10-07.md).
+Resultados vigentes e incrementos: [Scrum](SCRUM.md); el
+[informe 2026-10-07](ACCEPTANCE-REPORT-2026-10-07.md) conserva la aceptación histórica.
 La aceptación local no equivale a autorización tributaria del SRI.
 
 ## Verificación automatizada desde cero
@@ -18,8 +19,8 @@ En Linux la suite se ejecuta con `./mvnw clean test verify`; el recorrido HTTP s
 usa PowerShell (`pwsh -File scripts/acceptance.ps1`). Puertos predeterminados de aceptación:
 18089 para API y 55439 para PostgreSQL; cambiarlos con `-AppPort` y `-DbPort` si están ocupados.
 
-La suite inicia PostgreSQL 18.6 desechable, aplica V1–V16 y valida Hibernate. Una prueba
-adicional crea otra base en V7, inserta una empresa y aplica V8–V16 conservando los datos.
+La suite inicia PostgreSQL 18.6 desechable, aplica V1–V19 y valida Hibernate. Una prueba
+adicional crea otra base en V7, inserta una empresa y aplica V8–V19 conservando los datos.
 Se prueban sesiones, RBAC, empresas, sucursales, documentos, inventario concurrente, pagos,
 numeración/idempotencia SRI, firma sintética, XML/XSD, SOAP simulado y auditoría.
 

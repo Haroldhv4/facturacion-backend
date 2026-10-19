@@ -87,8 +87,14 @@ try {
             $raw = Invoke-WebRequest -Uri "$base/api/v1$path/artifacts/GENERATED" -Headers $headers -TimeoutSec 30 -MaximumRedirection 0
             $xml = ReadInvoiceXml $raw.Content
             if ($xml.factura.infoTributaria.ambiente -ne '1' -or $xml.factura.infoTributaria.claveAcceso -ne $invoice.accessKey) { throw 'Invoice context mismatch.' }
+            $fiscal = Api GET "$scope/branches/$($invoice.branchId)/configuration?environment=1" $null
+            if($fiscal.fiscalProfile -ne 'GENERAL_NON_SPECIAL_NON_WITHHOLDING' -or !$fiscal.fiscalValidFrom){throw 'Confirm the supported fiscal profile before official submission.'}
+            $invoiceDate=[datetime]::ParseExact([string]$xml.factura.infoFactura.fechaEmision,'dd/MM/yyyy',[Globalization.CultureInfo]::InvariantCulture)
+            $validFrom=[datetime]::ParseExact([string]$fiscal.fiscalValidFrom,'yyyy-MM-dd',[Globalization.CultureInfo]::InvariantCulture)
+            if($invoiceDate -lt $validFrom -or ($fiscal.fiscalValidTo -and $invoiceDate -gt [datetime]::ParseExact([string]$fiscal.fiscalValidTo,'yyyy-MM-dd',[Globalization.CultureInfo]::InvariantCulture))){throw 'Invoice date is outside the declared fiscal interval.'}
             $ruc = [string]$xml.factura.infoTributaria.ruc
             Write-Output "AMBIENTE: PRUEBAS / CERTIFICACION; TIPO: FACTURA"
+            Write-Output 'PERFIL DECLARADO: GENERAL; NO ESPECIAL; NO AGENTE DE RETENCION'
             Write-Output "RUC: $($ruc.Substring(0,3))*******$($ruc.Substring(10)); NUMERO: $($xml.factura.infoTributaria.estab)-$($invoice.emissionPoint)-$('{0:D9}' -f [long]$invoice.sequence)"
             Write-Output "CLAVE: $($invoice.accessKey); TOTAL: $($xml.factura.infoFactura.importeTotal) USD"
             Write-Output 'Confirme previamente regimen soportado, tarifas por vigencia, habilitacion y representacion del firmante. Esta accion puede transmitir datos al SRI.'

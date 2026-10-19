@@ -57,6 +57,12 @@ Configurar empresa, sucursal, catálogo y tarifas por vigencia, comprador, venta
 método de pago y configuración SRI **environment=1**. Emitir una sola intención con
 requestId estable; conservar invoiceId. No crear otra factura para resolver un timeout.
 
+La configuración SRI requiere `fiscalProfile=GENERAL_NON_SPECIAL_NON_WITHHOLDING`
+y `fiscalValidFrom` con la fecha desde la que se haya comprobado el perfil del emisor;
+`fiscalValidTo` es opcional. No atribuir vigencia histórica a partir de la declaración
+actual. GET de la ruta de configuración permite verificar los datos guardados.
+Ver [contrato y actualización del frontend](FISCAL-PROFILE-2026-10-19.md).
+
 Antes de usar datos reales el propietario debe confirmar su habilitación en SRI, régimen,
 establecimiento/punto, tarifas y RUC proveedor. El adaptador actual soporta factura doméstica
 general con IVA explícito. No usar para RIMPE, ICE/IRBPNR, exportación, retenciones ni otras
