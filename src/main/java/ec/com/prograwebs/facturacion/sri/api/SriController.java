@@ -14,6 +14,8 @@ import org.springframework.http.HttpStatus;
  @GetMapping("/invoices/{id}")public Invoice get(@PathVariable UUID company,@PathVariable UUID id){return service.get(company,id);}
  @GetMapping("/invoices")public List<Invoice> list(@PathVariable UUID company,@RequestParam UUID branchId,@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="20")int size){return service.list(company,branchId,page,size);}
  @PostMapping("/invoices/{id}/process")public Invoice process(@PathVariable UUID company,@PathVariable UUID id){return service.process(company,id);}
+ @PostMapping("/invoices/{id}/sign")public Invoice sign(@PathVariable UUID company,@PathVariable UUID id){return service.sign(company,id);}
+ @PostMapping("/invoices/{id}/authorization-query")public Invoice queryAuthorization(@PathVariable UUID company,@PathVariable UUID id){return service.queryAuthorization(company,id);}
  @GetMapping(value="/invoices/{id}/artifacts/{type}",produces="application/xml")public String artifact(@PathVariable UUID company,@PathVariable UUID id,@PathVariable Artifact type){return service.artifact(company,id,type);}
  @GetMapping(value="/invoices/{id}/ride",produces="text/html")public org.springframework.http.ResponseEntity<String> ride(@PathVariable UUID company,@PathVariable UUID id){return org.springframework.http.ResponseEntity.ok().header("Content-Security-Policy","default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'").header("Cache-Control","no-store").body(renderer.render(company,id));}
 }

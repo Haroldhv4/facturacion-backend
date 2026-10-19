@@ -16,8 +16,8 @@ import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 @Service @Transactional public class SriService {
- private final SriRepository repo;private final DocumentRepository documents;private final PaymentRepository payments;private final BranchAccess access;private final CompanyAccess companies;private final OperationRepository operations;private final InvoiceXml xml;private final XmlSigner signer;private final SecretCipher cipher;private final SriGateway gateway;private final int delay;
- public SriService(SriRepository repo,DocumentRepository documents,PaymentRepository payments,BranchAccess access,CompanyAccess companies,OperationRepository operations,InvoiceXml xml,XmlSigner signer,SecretCipher cipher,SriGateway gateway,@Value("${app.sri.retry-delay-seconds:60}")int delay){this.repo=repo;this.documents=documents;this.payments=payments;this.access=access;this.companies=companies;this.operations=operations;this.xml=xml;this.signer=signer;this.cipher=cipher;this.gateway=gateway;this.delay=Math.max(0,delay);}
+ private final SriRepository repo;private final DocumentRepository documents;private final PaymentRepository payments;private final BranchAccess access;private final CompanyAccess companies;private final OperationRepository operations;private final InvoiceXml xml;private final XmlSigner signer;private final SecretCipher cipher;private final SriGateway gateway;private final int delay;private final org.springframework.transaction.support.TransactionTemplate transaction;
+ public SriService(SriRepository repo,DocumentRepository documents,PaymentRepository payments,BranchAccess access,CompanyAccess companies,OperationRepository operations,InvoiceXml xml,XmlSigner signer,SecretCipher cipher,SriGateway gateway,@Value("${app.sri.retry-delay-seconds:60}")int delay,org.springframework.transaction.PlatformTransactionManager manager){this.repo=repo;this.documents=documents;this.payments=payments;this.access=access;this.companies=companies;this.operations=operations;this.xml=xml;this.signer=signer;this.cipher=cipher;this.gateway=gateway;this.delay=Math.max(0,delay);this.transaction=new org.springframework.transaction.support.TransactionTemplate(manager);}
  public void configure(UUID company,UUID branch,Config r){UUID actor=access.require(company,branch,"sri:write");repo.config(company,branch,r);operations.audit(actor,company,branch,"sri.configure",branch,r);}
  public void certificate(UUID company,byte[] bytes,char[] password){
   UUID actor=companies.require(company,"sri:write");if(bytes.length==0||bytes.length>1_000_000||password.length>256)throw new IllegalArgumentException("Invalid certificate size");
@@ -39,25 +39,30 @@ import java.time.OffsetDateTime;
  @Transactional(readOnly=true)public Invoice get(UUID company,UUID id){var invoice=repo.get(company,id,false);access.require(company,invoice.branchId(),"sri:read");return invoice;}
  @Transactional(readOnly=true)public List<Invoice> list(UUID company,UUID branch,int page,int size){access.require(company,branch,"sri:read");PageResponse.validate(page,size);return repo.list(company,branch,page,size);}
  @Transactional(readOnly=true)public String artifact(UUID company,UUID id,Artifact type){get(company,id);return repo.artifact(company,id,type);}
+ public Invoice sign(UUID company,UUID id){var invoice=repo.get(company,id,true);access.require(company,invoice.branchId(),"sri:write");signLocked(company,id,invoice);return repo.get(company,id,false);}
+ @Transactional(propagation=org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
  public Invoice process(UUID company,UUID id){
-  var invoice=repo.get(company,id,true);UUID actor=access.require(company,invoice.branchId(),"sri:write");
-  return advance(company,id,invoice,actor);
+  transaction.executeWithoutResult(status->{
+   var invoice=repo.get(company,id,true);UUID actor=access.require(company,invoice.branchId(),"sri:write");
+   if(invoice.environment()!=1)throw new IllegalArgumentException("Production SRI is disabled");
+   signLocked(company,id,invoice);repo.start(company,id,actor);
+   operations.audit(actor,company,invoice.branchId(),"sri.processing.start",id,Map.of("environment",1));
+  });
+  // Signature and intention are committed BEFORE any network operation. A crash can
+  // only retry the same signed bytes and must query authorization before reception.
+  return transaction.execute(status->{var invoice=repo.get(company,id,true);UUID actor=access.require(company,invoice.branchId(),"sri:write");return advance(company,id,invoice,actor,false);});
  }
- public boolean processDue(){var job=repo.due();if(job.isEmpty())return false;var j=job.get();advance(j.company(),j.invoice(),repo.get(j.company(),j.invoice(),false),j.actor());return true;}
- private Invoice advance(UUID company,UUID id,Invoice invoice,UUID actor){
+ public Invoice queryAuthorization(UUID company,UUID id){var invoice=repo.get(company,id,true);UUID actor=access.require(company,invoice.branchId(),"sri:write");if(invoice.status().equals("GENERATED"))throw new ConflictException("Signed invoice required");return advance(company,id,invoice,actor,true);}
+ public boolean processDue(){var job=repo.due();if(job.isEmpty())return false;var j=job.get();advance(j.company(),j.invoice(),repo.get(j.company(),j.invoice(),false),j.actor(),false);return true;}
+ private Invoice advance(UUID company,UUID id,Invoice invoice,UUID actor,boolean queryOnly){
   if(Set.of("AUTHORIZED","REJECTED").contains(invoice.status()))return invoice;
   if(invoice.nextAttempt()!=null&&invoice.nextAttempt().isAfter(OffsetDateTime.now()))throw new ConflictException("Retry is not due yet");
-  if(invoice.status().equals("GENERATED")){
-   byte[] clear=cipher.decrypt(company,repo.certificate(company));char[] password=null;byte[] cert=null;
-   try(var in=new DataInputStream(new ByteArrayInputStream(clear))){int count=in.readInt();if(count<0||count>256)throw new IllegalArgumentException("Invalid certificate bundle");password=new char[count];for(int i=0;i<count;i++)password[i]=in.readChar();int length=in.readInt();if(length<1||length>1_000_000)throw new IllegalArgumentException("Invalid certificate bundle");cert=in.readNBytes(length);String signed=signer.sign(repo.artifact(company,id,Artifact.GENERATED),cert,password);SecureXml.validateInvoice(signed);if(signed.getBytes(StandardCharsets.UTF_8).length>320_000)throw new IllegalArgumentException("Signed invoice exceeds SRI individual size limit");repo.signed(company,id,signed);
-   }catch(IOException e){throw new IllegalStateException("Cannot read certificate bundle");}finally{Arrays.fill(clear,(byte)0);if(password!=null)Arrays.fill(password,'\0');if(cert!=null)Arrays.fill(cert,(byte)0);}
-  }
   try{
    // Query first after any ambiguous attempt. Never allocate a new key or re-sign on retry.
-   if(invoice.attempts()>0){var reply=gateway.authorize(invoice.environment(),invoice.accessKey());repo.attempt(company,id,"AUTHORIZATION",reply.status(),reply.xml());
-    if(reply.status().equals("AUTORIZADO")){validateAuthorization(invoice,reply.xml());repo.transition(company,id,"AUTHORIZED",reply.xml(),delay);operations.audit(actor,company,invoice.branchId(),"sri.authorized",id,Map.of("accessKey",invoice.accessKey()));return repo.get(company,id,false);}
+   {var reply=gateway.authorize(invoice.environment(),invoice.accessKey());repo.attempt(company,id,"AUTHORIZATION",reply.status(),reply.xml());
+    if(reply.status().equals("AUTORIZADO")){var evidence=AuthorizationValidator.validate(reply.xml(),invoice.accessKey(),invoice.environment(),repo.artifact(company,id,Artifact.SIGNED));repo.authorized(company,id,evidence);repo.transition(company,id,"AUTHORIZED",reply.xml(),delay);operations.audit(actor,company,invoice.branchId(),"sri.authorized",id,Map.of("accessKey",invoice.accessKey()));return repo.get(company,id,false);}
     if(Set.of("NO AUTORIZADO","RECHAZADO").contains(reply.status())){repo.transition(company,id,"REJECTED",reply.xml(),delay);return repo.get(company,id,false);}
-    if(invoice.status().equals("RECEIVED")){repo.transition(company,id,"RECEIVED",null,delay);return repo.get(company,id,false);}
+    if(queryOnly||invoice.status().equals("RECEIVED")){repo.transition(company,id,invoice.status(),null,delay);return repo.get(company,id,false);}
    }
    var reply=gateway.receive(invoice.environment(),repo.artifact(company,id,Artifact.SIGNED));repo.attempt(company,id,"RECEPTION",reply.status(),reply.xml());
    String state=receptionState(reply);
@@ -65,7 +70,13 @@ import java.time.OffsetDateTime;
   }catch(IllegalStateException|IllegalArgumentException e){repo.attempt(company,id,"TRANSPORT","RETRY_PENDING",null);repo.transition(company,id,"RETRY_PENDING",null,Math.min(3600,delay*(1+Math.min(invoice.attempts(),59))));}
   operations.audit(actor,company,invoice.branchId(),"sri.process",id,Map.of("attempt",invoice.attempts()+1));return repo.get(company,id,false);
  }
- private void validateAuthorization(Invoice invoice,String xml){var d=SecureXml.parse(xml);var keys=d.getElementsByTagName("numeroAutorizacion");boolean match=false;for(int i=0;i<keys.getLength();i++)if(keys.item(i).getTextContent().trim().equals(invoice.accessKey()))match=true;if(!match)throw new IllegalArgumentException("Authorization key mismatch");}
+ private void signLocked(UUID company,UUID id,Invoice invoice){
+  if(invoice.status().equals("GENERATED")){
+   byte[] clear=cipher.decrypt(company,repo.certificate(company));char[] password=null;byte[] cert=null;
+   try(var in=new DataInputStream(new ByteArrayInputStream(clear))){int count=in.readInt();if(count<0||count>256)throw new IllegalArgumentException("Invalid certificate bundle");password=new char[count];for(int i=0;i<count;i++)password[i]=in.readChar();int length=in.readInt();if(length<1||length>1_000_000)throw new IllegalArgumentException("Invalid certificate bundle");cert=in.readNBytes(length);String signed=signer.sign(repo.artifact(company,id,Artifact.GENERATED),cert,password);SecureXml.validateInvoice(signed);if(signed.getBytes(StandardCharsets.UTF_8).length>320_000)throw new IllegalArgumentException("Signed invoice exceeds SRI individual size limit");repo.signed(company,id,signed);
+   }catch(IOException e){throw new IllegalStateException("Cannot read certificate bundle");}finally{Arrays.fill(clear,(byte)0);if(password!=null)Arrays.fill(password,'\0');if(cert!=null)Arrays.fill(cert,(byte)0);}
+  }
+ }
  private String receptionState(SriGateway.Reply reply){
   if(reply.status().equals("RECIBIDA"))return "RECEIVED";
   if(!reply.status().equals("DEVUELTA"))return "RETRY_PENDING";

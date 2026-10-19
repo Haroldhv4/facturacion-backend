@@ -1,5 +1,10 @@
 # SRI — arquitectura implementada
 
+Actualización de certificación: [ADR-009](../decisions/ADR-009-certification-safety.md).
+Preparación de firma/intención confirmada antes de red; consulta previa a toda recepción;
+autorización ligada al XML firmado; sign y query separados; transporte productivo bloqueado.
+El estado de aceptación oficial sigue pendiente y no se deduce de las pruebas simuladas.
+
 La arquitectura vigente y sus fuentes oficiales se encuentran en
 [ADR-008](../decisions/ADR-008-sri-offline.md), y los contratos en
 [ERP-FLOWS](../api/ERP-FLOWS.md).

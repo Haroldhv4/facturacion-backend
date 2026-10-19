@@ -35,4 +35,24 @@ class Pkcs12SignerTest {
   var e=assertThrows(IllegalArgumentException.class,()->new Pkcs12Signer().sign("<factura id=\"comprobante\"/>",certificate,"wrong-password".toCharArray()));
   assertFalse(e.getMessage().contains("wrong-password"));
  }
+ @Test void verifierRejectsTamperingDuplicateIdsAndWrongKey()throws Exception{
+  String signed=new Pkcs12Signer().sign("<factura id=\"comprobante\"><value>original</value></factura>",certificate,PASSWORD);
+  assertDoesNotThrow(()->SignatureVerifier.verify(signed,publicKey));
+  assertThrows(IllegalArgumentException.class,()->SignatureVerifier.verify(signed.replace("original","changed"),publicKey));
+  assertThrows(IllegalArgumentException.class,()->SignatureVerifier.verify(signed.replace("<value>","<value id=\"comprobante\">"),publicKey));
+  var generator=KeyPairGenerator.getInstance("RSA");generator.initialize(2048);
+  assertThrows(IllegalArgumentException.class,()->SignatureVerifier.verify(signed,generator.generateKeyPair().getPublic()));
+ }
+ @Test void corruptExpiredAndIncompatibleCertificatesAreRejected()throws Exception{
+  assertThrows(IllegalArgumentException.class,()->new Pkcs12Signer().sign("<factura id=\"comprobante\"/>",new byte[]{1,2,3},PASSWORD));
+  for(String kind:new String[]{"expired","ec"}){
+   Path path=directory.resolve(kind+".p12");
+   String binary=Path.of(System.getProperty("java.home"),"bin",System.getProperty("os.name").startsWith("Windows")?"keytool.exe":"keytool").toString();
+   var args=new java.util.ArrayList<>(java.util.List.of(binary,"-genkeypair","-alias","test","-keyalg",kind.equals("ec")?"EC":"RSA","-validity","1","-dname","CN=Synthetic Invalid Test,C=EC","-storetype","PKCS12","-keystore",path.toString(),"-storepass",new String(PASSWORD)));
+   if(kind.equals("expired"))args.addAll(java.util.List.of("-startdate","2000/01/01 00:00:00"));
+   var process=new ProcessBuilder(args).redirectErrorStream(true).redirectOutput(directory.resolve(kind+".log").toFile()).start();
+   assertTrue(process.waitFor(30,TimeUnit.SECONDS));assertEquals(0,process.exitValue());byte[] bytes=Files.readAllBytes(path);
+   assertThrows(IllegalArgumentException.class,()->new Pkcs12Signer().sign("<factura id=\"comprobante\"/>",bytes,PASSWORD));
+  }
+ }
 }

@@ -4,6 +4,11 @@
     "title": "Facturación Electrónica API",
     "version": "v1"
   },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
   "security": [
     {
       "bearerAuth": []
@@ -101,7 +106,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Request"
+                "$ref": "#/components/schemas/SupplierRequest"
               }
             }
           },
@@ -462,7 +467,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Request"
+                "$ref": "#/components/schemas/CustomerAddressRequest"
               }
             }
           },
@@ -909,7 +914,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Request"
+                "$ref": "#/components/schemas/SupplierRequest"
               }
             }
           },
@@ -1031,12 +1036,92 @@
         }
       }
     },
+    "/api/v1/companies/{company}/sri/invoices/{id}/sign": {
+      "post": {
+        "tags": [
+          "sri-controller"
+        ],
+        "operationId": "sign",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Invoice"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/companies/{company}/sri/invoices/{id}/process": {
       "post": {
         "tags": [
           "sri-controller"
         ],
         "operationId": "process",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Invoice"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/companies/{company}/sri/invoices/{id}/authorization-query": {
+      "post": {
+        "tags": [
+          "sri-controller"
+        ],
+        "operationId": "queryAuthorization",
         "parameters": [
           {
             "name": "company",
@@ -1346,7 +1431,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Request"
+                "$ref": "#/components/schemas/InvitationRequest"
               }
             }
           },
@@ -2092,7 +2177,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Request"
+                "$ref": "#/components/schemas/CustomerAddressRequest"
               }
             }
           },
@@ -3039,7 +3124,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/Tax"
+                    "$ref": "#/components/schemas/TaxReportRow"
                   }
                 }
               }
@@ -3132,7 +3217,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/Product"
+                    "$ref": "#/components/schemas/ProductReportRow"
                   }
                 }
               }
@@ -3225,7 +3310,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/Party"
+                    "$ref": "#/components/schemas/PartyReportRow"
                   }
                 }
               }
@@ -3288,7 +3373,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/Stock"
+                    "$ref": "#/components/schemas/StockReportRow"
                   }
                 }
               }
@@ -3821,7 +3906,7 @@
           "newPassword"
         ]
       },
-      "Request": {
+      "SupplierRequest": {
         "type": "object",
         "properties": {
           "identificationType": {
@@ -4095,6 +4180,54 @@
             "format": "int64"
           }
         }
+      },
+      "CustomerAddressRequest": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 0
+          },
+          "address": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 0
+          },
+          "city": {
+            "type": "string",
+            "maxLength": 150,
+            "minLength": 0
+          },
+          "province": {
+            "type": "string",
+            "maxLength": 150,
+            "minLength": 0
+          },
+          "countryCode": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "[A-Z]{2}"
+          },
+          "postalCode": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 0
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "address",
+          "countryCode",
+          "label"
+        ]
       },
       "Address": {
         "type": "object",
@@ -4705,6 +4838,20 @@
           "amount",
           "methodId",
           "requestId"
+        ]
+      },
+      "InvitationRequest": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 254,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "email"
         ]
       },
       "Created": {
@@ -5403,7 +5550,76 @@
           }
         }
       },
-      "Stock": {
+      "TaxReportRow": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "percentageCode": {
+            "type": "string"
+          },
+          "rate": {
+            "type": "number"
+          },
+          "base": {
+            "type": "number"
+          },
+          "amount": {
+            "type": "number"
+          }
+        }
+      },
+      "ProductReportRow": {
+        "type": "object",
+        "properties": {
+          "productId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "net": {
+            "type": "number"
+          },
+          "tax": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          }
+        }
+      },
+      "PartyReportRow": {
+        "type": "object",
+        "properties": {
+          "partyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "documents": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total": {
+            "type": "number"
+          },
+          "balance": {
+            "type": "number"
+          }
+        }
+      },
+      "StockReportRow": {
         "type": "object",
         "properties": {
           "warehouseId": {
@@ -5469,6 +5685,21 @@
           "totalElements": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "Stock": {
+        "type": "object",
+        "properties": {
+          "productId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "averageCost": {
+            "type": "number"
           }
         }
       },
@@ -5624,11 +5855,5 @@
         "bearerFormat": "opaque"
       }
     }
-  },
-  "servers": [
-    {
-      "description": "Deployment origin",
-      "url": "/"
-    }
-  ]
+  }
 }

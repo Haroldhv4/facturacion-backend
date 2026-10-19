@@ -25,9 +25,11 @@ import org.springframework.stereotype.Component;
   child(info,"totalSinImpuestos",sale.net());child(info,"totalDescuento",sale.lines().stream().map(Line::discount).reduce(BigDecimal.ZERO,BigDecimal::add).setScale(2));
   Map<String,TaxAmount> totals=new TreeMap<>();
   for(var line:sale.lines()){
-   if(line.taxes().isEmpty())throw new IllegalArgumentException("Each line requires an explicit tax classification, including zero rate");
+   if(line.taxes().size()!=1)throw new IllegalArgumentException("Each domestic line requires exactly one IVA classification, including zero rate");
    for(var tax:line.taxes()){
     if(!tax.code().equals("2"))throw new IllegalArgumentException("Only domestic IVA supported by this generator");
+    var previous=totals.get(tax.code()+":"+tax.percentageCode());
+    if(previous!=null&&previous.rate().compareTo(tax.rate())!=0)throw new IllegalArgumentException("Conflicting rates for the same SRI classification");
     totals.merge(tax.code()+":"+tax.percentageCode(),tax,(a,b)->new TaxAmount(a.code(),a.percentageCode(),a.rate(),a.base().add(b.base()),a.amount().add(b.amount())));
    }
   }

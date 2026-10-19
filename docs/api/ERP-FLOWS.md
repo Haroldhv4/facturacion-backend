@@ -46,6 +46,8 @@ reverso auditado resta el pago una vez. No modificar el importe de un pago hist�
 - POST `/sri/invoices`: requestId, saleId, environment, paymentMethodId.
 - GET `/sri/invoices?branchId=...`; GET `/sri/invoices/{id}`.
 - POST `/sri/invoices/{id}/process`: firma/inicia transmisión o consulta pendiente.
+- POST `/sri/invoices/{id}/sign`: firma local y validación, sin red ni inicio de cola.
+- POST `/sri/invoices/{id}/authorization-query`: consulta por la misma clave, nunca recepción.
 - GET `/sri/invoices/{id}/artifacts/GENERATED|SIGNED|AUTHORIZATION`.
 - GET `/sri/invoices/{id}/ride`: HTML imprimible solo tras autorización.
 
@@ -53,6 +55,13 @@ React debe mostrar claramente ambiente y estado; GENERATED/SIGNED/RECEIVED no
 equivalen a autorizado. Consultar estado sin generar otra factura al perder conexión.
 No guardar certificado, password o refresh tokens en logs. Descargar artefactos con
 Authorization y abrir como blob; no colocar el token en la URL.
+
+La entrega de certificación bloquea transporte a producción incluso con el flag true.
+Process confirma firma e intención antes de la red y consulta autorización antes de recepción.
+Una autorización exige número, fecha, ambiente y comprobante coherentes con el XML firmado.
+V17 persiste iniciador y metadatos; jobs históricos requieren reactivación explícita.
+Los esquemas OpenAPI CustomerAddressRequest, SupplierRequest e InvitationRequest sustituyen
+la colisión Request; sus campos JSON HTTP no cambian.
 
 ## Reportes
 

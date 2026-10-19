@@ -16,13 +16,18 @@ import org.springframework.stereotype.Component;
  public Reply receive(int environment,String xml){return invoke(environment,"RecepcionComprobantesOffline","http://ec.gob.sri.ws.recepcion","validarComprobante","xml",Base64.getEncoder().encodeToString(xml.getBytes(StandardCharsets.UTF_8)));}
  public Reply authorize(int environment,String key){if(!key.matches("[0-9]{49}"))throw new IllegalArgumentException("Invalid access key");return invoke(environment,"AutorizacionComprobantesOffline","http://ec.gob.sri.ws.autorizacion","autorizacionComprobante","claveAccesoComprobante",key);}
  private Reply invoke(int environment,String service,String namespace,String method,String parameter,String value){
-  if(!enabled||environment==2&&!productionEnabled)throw new IllegalStateException("SRI network access is disabled for this environment");
+  if(!enabled||environment!=1)throw new IllegalStateException("SRI network access is disabled for this environment");
   if(environment!=1&&environment!=2)throw new IllegalArgumentException("Invalid SRI environment");
   String envelope="<soap:Envelope xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\"><soap:Body><s:"+method+" xmlns:s=\""+namespace+"\"><"+parameter+">"+value+"</"+parameter+"></s:"+method+"></soap:Body></soap:Envelope>";
   try{var request=HttpRequest.newBuilder(URI.create("https://"+(environment==1?"celcer":"cel")+".sri.gob.ec/comprobantes-electronicos-ws/"+service)).timeout(Duration.ofSeconds(30)).header("Content-Type","text/xml; charset=utf-8").header("SOAPAction","\"\"").POST(HttpRequest.BodyPublishers.ofString(envelope,StandardCharsets.UTF_8)).build();
-   var response=client.send(request,HttpResponse.BodyHandlers.ofInputStream());
-   try(var body=response.body()){byte[] bytes=body.readNBytes(4_000_001);if(response.statusCode()!=200||bytes.length>4_000_000)throw new IllegalStateException("SRI response unavailable");return parse(new String(bytes,StandardCharsets.UTF_8));}
-  }catch(InterruptedException e){Thread.currentThread().interrupt();throw new IllegalStateException("SRI request interrupted");}catch(java.io.IOException e){throw new IllegalStateException("SRI request unavailable");}
+   var pending=client.sendAsync(request,info->new LimitedBodySubscriber(4_000_000));
+   try{
+    var response=pending.get(30,java.util.concurrent.TimeUnit.SECONDS);
+    if(response.statusCode()!=200||response.body().length>4_000_000)throw new IllegalStateException("SRI response unavailable");
+    return parse(new String(response.body(),StandardCharsets.UTF_8));
+   }catch(java.util.concurrent.TimeoutException e){pending.cancel(true);throw new IllegalStateException("SRI response timed out");}
+   catch(InterruptedException e){pending.cancel(true);throw e;}
+  }catch(InterruptedException e){Thread.currentThread().interrupt();throw new IllegalStateException("SRI request interrupted");}catch(java.util.concurrent.ExecutionException e){throw new IllegalStateException("SRI request unavailable");}
  }
  public static Reply parse(String xml){
   var d=SecureXml.parse(xml);if(d.getElementsByTagNameNS("http://schemas.xmlsoap.org/soap/envelope/","Fault").getLength()>0)throw new IllegalStateException("SRI SOAP fault");

@@ -24,6 +24,12 @@ import org.springframework.stereotype.Component;
    var aliases=Collections.list(store.aliases()).stream().filter(a->{try{return store.isKeyEntry(a);}catch(Exception e){return false;}}).toList();
    if(aliases.size()!=1)throw new IllegalArgumentException("Exactly one signing key required");
    String alias=aliases.getFirst();var cert=(X509Certificate)store.getCertificate(alias);cert.checkValidity();
+   var chain=store.getCertificateChain(alias);
+   if(chain==null||chain.length==0)throw new IllegalArgumentException("Signing certificate chain required");
+   for(int i=0;i<chain.length;i++){
+    var current=(X509Certificate)chain[i];current.checkValidity();
+    if(i+1<chain.length){var parent=(X509Certificate)chain[i+1];if(!current.getIssuerX500Principal().equals(parent.getSubjectX500Principal()))throw new IllegalArgumentException("Invalid certificate chain");current.verify(parent.getPublicKey());}
+   }
    if(!(cert.getPublicKey() instanceof RSAPublicKey rsa)||rsa.getModulus().bitLength()<2048)throw new IllegalArgumentException("RSA 2048 or stronger required");
    boolean[] usage=cert.getKeyUsage();if(usage!=null&&!usage[0]&&!usage[1])throw new IllegalArgumentException("Certificate cannot sign");
    var privateKey=(PrivateKey)store.getKey(alias,password);var d=SecureXml.parse(xml);var root=d.getDocumentElement();
@@ -44,7 +50,9 @@ import org.springframework.stereotype.Component;
    var k=f.getKeyInfoFactory();var keyInfo=k.newKeyInfo(List.of(k.newX509Data(List.of(cert)),k.newKeyValue(cert.getPublicKey())),keyId);
    var signature=f.newXMLSignature(info,keyInfo,List.of(f.newXMLObject(List.of(new DOMStructure(qualifying)),null,null,null)),signatureId,null);
    var context=new DOMSignContext(privateKey,root);context.setDefaultNamespacePrefix("ds");context.setIdAttributeNS(properties,null,"Id");signature.sign(context);
-   return SecureXml.serialize(d);
+   String result=SecureXml.serialize(d);
+   SignatureVerifier.verify(result,cert.getPublicKey());
+   return result;
   }catch(Exception e){throw new IllegalArgumentException("Cannot sign with supplied certificate");}
  }
  private static Element element(Element parent,String ns,String name,String text){var e=parent.getOwnerDocument().createElementNS(ns,name);if(text!=null)e.setTextContent(text);parent.appendChild(e);return e;}

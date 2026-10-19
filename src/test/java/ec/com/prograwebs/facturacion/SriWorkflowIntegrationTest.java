@@ -32,15 +32,19 @@ class SriWorkflowIntegrationTest extends CommercialTestSupport {
   sri.configure(company,branch,new Config(1,"001","Quito","Quito",false,"1792146739001"));
   when(signer.sign(anyString(),any(byte[].class),any(char[].class))).thenAnswer(a->a.getArgument(0));
   sri.certificate(company,new byte[]{1,2,3},"synthetic".toCharArray());
+  when(gateway.authorize(anyInt(),anyString())).thenReturn(new SriGateway.Reply("PENDING","<RespuestaAutorizacionComprobante><numeroComprobantes>0</numeroComprobantes></RespuestaAutorizacionComprobante>"));
  }
  Issue issue(){return new Issue(UUID.randomUUID(),sale,1,method);}
- String authorization(String key){return "<RespuestaAutorizacionComprobante><autorizaciones><autorizacion><estado>AUTORIZADO</estado><numeroAutorizacion>"+key+"</numeroAutorizacion></autorizacion></autorizaciones></RespuestaAutorizacionComprobante>";}
+ String authorization(String key){
+  String xml=db.queryForObject("SELECT generated_xml FROM app.electronic_invoices WHERE company_id=? AND sale_id=?",String.class,company,sale);
+  return "<RespuestaAutorizacionComprobante><autorizaciones><autorizacion><estado>AUTORIZADO</estado><numeroAutorizacion>"+key+"</numeroAutorizacion><fechaAutorizacion>2026-10-18T12:00:00-05:00</fechaAutorizacion><ambiente>PRUEBAS</ambiente><comprobante><![CDATA["+xml+"]]></comprobante></autorizacion></autorizaciones></RespuestaAutorizacionComprobante>";
+ }
  @Test void receptionAuthorizationAndReplayPreserveArtifacts(){
   var r=issue();var invoice=sri.issue(company,r);assertEquals(invoice.id(),sri.issue(company,r).id());
   when(gateway.receive(eq(1),anyString())).thenReturn(new SriGateway.Reply("RECIBIDA","<estado>RECIBIDA</estado>"));
-  when(gateway.authorize(1,invoice.accessKey())).thenReturn(new SriGateway.Reply("AUTORIZADO",authorization(invoice.accessKey())));
+  when(gateway.authorize(1,invoice.accessKey())).thenReturn(new SriGateway.Reply("PENDING","<r/>"),new SriGateway.Reply("AUTORIZADO",authorization(invoice.accessKey())));
   assertEquals("RECEIVED",sri.process(company,invoice.id()).status());assertEquals("AUTHORIZED",sri.process(company,invoice.id()).status());sri.process(company,invoice.id());
-  verify(gateway,times(1)).receive(eq(1),anyString());verify(gateway,times(1)).authorize(1,invoice.accessKey());
+  verify(gateway,times(1)).receive(eq(1),anyString());verify(gateway,times(2)).authorize(1,invoice.accessKey());
   assertTrue(sri.artifact(company,invoice.id(),Artifact.AUTHORIZATION).contains(invoice.accessKey()));
   assertThrows(ConflictException.class,()->sri.issue(company,issue()));
  }
@@ -76,5 +80,43 @@ class SriWorkflowIntegrationTest extends CommercialTestSupport {
  }
  @Test void permanentReceptionErrorRejectsWhileRegisteredKeyWaits(){
   var invoice=sri.issue(company,issue());when(gateway.receive(eq(1),anyString())).thenReturn(new SriGateway.Reply("DEVUELTA","<r><identificador>35</identificador></r>"));assertEquals("REJECTED",sri.process(company,invoice.id()).status());
+ }
+ @Test void crashAfterDispatchPreservesSignatureAndQueriesBeforeAnyResend(){
+  var invoice=sri.issue(company,issue());clearInvocations(signer);
+  when(gateway.receive(eq(1),anyString())).thenThrow(new AssertionError("Simulated process interruption"));
+  assertThrows(AssertionError.class,()->sri.process(company,invoice.id()));
+  assertEquals("SIGNED",sri.get(company,invoice.id()).status());
+  String signed=sri.artifact(company,invoice.id(),Artifact.SIGNED);
+  assertEquals(0,sri.get(company,invoice.id()).attempts());
+  when(gateway.authorize(1,invoice.accessKey())).thenReturn(new SriGateway.Reply("AUTORIZADO",authorization(invoice.accessKey())));
+  assertEquals("AUTHORIZED",sri.process(company,invoice.id()).status());
+  assertEquals(signed,sri.artifact(company,invoice.id(),Artifact.SIGNED));
+  verify(signer,times(1)).sign(anyString(),any(byte[].class),any(char[].class));
+  verify(gateway,times(1)).receive(eq(1),anyString());
+  assertEquals(invoice.accessKey(),db.queryForObject("SELECT authorization_number FROM app.electronic_invoices WHERE id=?",String.class,invoice.id()));
+  assertNotNull(db.queryForObject("SELECT authorized_at FROM app.electronic_invoices WHERE id=?",java.time.OffsetDateTime.class,invoice.id()));
+ }
+ @Test void offlineSigningAndQueryNeverSubmitAnInvoice(){
+  var invoice=sri.issue(company,issue());
+  assertEquals("SIGNED",sri.sign(company,invoice.id()).status());verifyNoInteractions(gateway);
+  assertEquals("SIGNED",sri.queryAuthorization(company,invoice.id()).status());
+  verify(gateway,never()).receive(anyInt(),anyString());
+  assertNull(db.queryForObject("SELECT processing_started_by FROM app.electronic_invoices WHERE id=?",UUID.class,invoice.id()));
+  assertNull(sri.get(company,invoice.id()).nextAttempt());
+ }
+ @Test void matchingNumberWithAlteredInvoiceNeverAuthorizes(){
+  var invoice=sri.issue(company,issue());sri.sign(company,invoice.id());
+  String response=authorization(invoice.accessKey()).replace("<importeTotal>10.00</importeTotal>","<importeTotal>11.00</importeTotal>");
+  assertNotEquals(authorization(invoice.accessKey()),response);
+  when(gateway.authorize(1,invoice.accessKey())).thenReturn(new SriGateway.Reply("AUTORIZADO",response));
+  assertEquals("RETRY_PENDING",sri.queryAuthorization(company,invoice.id()).status());
+  assertThrows(NotFoundException.class,()->sri.artifact(company,invoice.id(),Artifact.AUTHORIZATION));
+  verify(gateway,never()).receive(anyInt(),anyString());
+ }
+ @Test void missingEvidenceNeverAuthorizes(){
+  var invoice=sri.issue(company,issue());sri.sign(company,invoice.id());
+  when(gateway.authorize(1,invoice.accessKey())).thenReturn(new SriGateway.Reply("AUTORIZADO","<autorizacion><estado>AUTORIZADO</estado><numeroAutorizacion>"+invoice.accessKey()+"</numeroAutorizacion></autorizacion>"));
+  assertEquals("RETRY_PENDING",sri.queryAuthorization(company,invoice.id()).status());
+  verify(gateway,never()).receive(anyInt(),anyString());
  }
 }
