@@ -35,6 +35,11 @@ class Pkcs12SignerTest {
   var e=assertThrows(IllegalArgumentException.class,()->new Pkcs12Signer().sign("<factura id=\"comprobante\"/>",certificate,"wrong-password".toCharArray()));
   assertFalse(e.getMessage().contains("wrong-password"));
  }
+ @Test void verifierRejectsUnsupportedTransformAndSignedWhitespaceChanges(){
+  String signed=new Pkcs12Signer().sign("<factura id=\"comprobante\"><value>original</value></factura>",certificate,PASSWORD);
+  assertThrows(IllegalArgumentException.class,()->SignatureVerifier.verify(signed.replace(Transform.ENVELOPED,Transform.XPATH),publicKey));
+  assertThrows(IllegalArgumentException.class,()->SignatureVerifier.verify(signed.replace("<value>","\n<value>"),publicKey));
+ }
  @Test void verifierRejectsTamperingDuplicateIdsAndWrongKey()throws Exception{
   String signed=new Pkcs12Signer().sign("<factura id=\"comprobante\"><value>original</value></factura>",certificate,PASSWORD);
   assertDoesNotThrow(()->SignatureVerifier.verify(signed,publicKey));

@@ -31,8 +31,8 @@ public final class AuthorizationValidator {
         var expected=SecureXml.parse(signedXml).getDocumentElement();
         var actual=SecureXml.parse(echoed).getDocumentElement();
         SecureXml.validateInvoice(echoed);
-        // Preserve all signed content, attributes and signature. Only XML declaration and
-        // formatting between elements may differ after SOAP CDATA serialization.
+        // Whitespace between elements participates in XML canonicalization and must remain
+        // intact. SOAP CDATA extraction may change the declaration, never signed text nodes.
         if (!equivalent(expected,actual)) throw invalid();
         return new Evidence(key,date);
     }
@@ -65,11 +65,8 @@ public final class AuthorizationValidator {
     }
     private static List<Node> content(Element e) {
         var result=new ArrayList<Node>();
-        boolean elements=false;
-        for (Node n=e.getFirstChild();n!=null;n=n.getNextSibling()) if (n instanceof Element) elements=true;
         for (Node n=e.getFirstChild();n!=null;n=n.getNextSibling()) {
             if (n.getNodeType()==Node.COMMENT_NODE || n.getNodeType()==Node.PROCESSING_INSTRUCTION_NODE) continue;
-            if (elements && !(n instanceof Element) && n.getTextContent().isBlank()) continue;
             result.add(n);
         }
         return result;

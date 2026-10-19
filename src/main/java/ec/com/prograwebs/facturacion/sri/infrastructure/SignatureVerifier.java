@@ -4,6 +4,10 @@ import java.security.PublicKey;
 import java.util.HashSet;
 import javax.xml.crypto.dsig.XMLSignature;
 import javax.xml.crypto.dsig.XMLSignatureFactory;
+import javax.xml.crypto.dsig.CanonicalizationMethod;
+import javax.xml.crypto.dsig.DigestMethod;
+import javax.xml.crypto.dsig.SignatureMethod;
+import javax.xml.crypto.dsig.Transform;
 import javax.xml.crypto.dsig.dom.DOMValidateContext;
 import org.w3c.dom.Element;
 
@@ -38,6 +42,20 @@ public final class SignatureVerifier {
             });
             var signature=factory.unmarshalXMLSignature(context);
             var references=signature.getSignedInfo().getReferences();
+            if (!SignatureMethod.RSA_SHA1.equals(signature.getSignedInfo().getSignatureMethod().getAlgorithm())
+                    || !CanonicalizationMethod.INCLUSIVE.equals(signature.getSignedInfo().getCanonicalizationMethod().getAlgorithm()))
+                throw new IllegalArgumentException();
+            var targets=new HashSet<String>();
+            for (var reference:references) {
+                if (!targets.add(reference.getURI()) || !DigestMethod.SHA1.equals(reference.getDigestMethod().getAlgorithm()))
+                    throw new IllegalArgumentException();
+                // Disabling secureValidation for legacy SHA1 must not enable arbitrary XSLT/XPath.
+                var transforms=reference.getTransforms();
+                if ("#comprobante".equals(reference.getURI())) {
+                    if (transforms.size()!=1 || !Transform.ENVELOPED.equals(transforms.getFirst().getAlgorithm()))
+                        throw new IllegalArgumentException();
+                } else if (!transforms.isEmpty()) throw new IllegalArgumentException();
+            }
             if (references.size()!=3 || references.stream().noneMatch(r->"#comprobante".equals(r.getURI()))
                     || !signature.validate(context)) throw new IllegalArgumentException();
         } catch (Exception ex) { throw new IllegalArgumentException("Signed invoice verification failed"); }

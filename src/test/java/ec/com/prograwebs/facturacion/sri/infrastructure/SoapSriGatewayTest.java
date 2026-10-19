@@ -4,6 +4,15 @@ import java.net.http.*;import java.io.*;import java.nio.*;import java.nio.charse
 import java.util.*;import java.util.concurrent.*;
 import static org.junit.jupiter.api.Assertions.*;import static org.mockito.Mockito.*;
 class SoapSriGatewayTest {
+ @Test @SuppressWarnings("unchecked") void totalResponseTimeoutCancelsPendingRequest()throws Exception{
+  var client=mock(HttpClient.class);
+  var pending=(CompletableFuture<HttpResponse<byte[]>>)mock(CompletableFuture.class);
+  when(pending.get(30,TimeUnit.SECONDS)).thenThrow(new TimeoutException());
+  doReturn(pending).when(client).sendAsync(any(HttpRequest.class),org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<byte[]>>any());
+  var failure=assertThrows(IllegalStateException.class,()->new SoapSriGateway(true,false,client).authorize(1,"1".repeat(49)));
+  assertEquals("SRI response timed out",failure.getMessage());
+  verify(pending).cancel(true);
+ }
  @SuppressWarnings("unchecked")
  HttpResponse<byte[]> response(String body,int status){var r=(HttpResponse<byte[]>)mock(HttpResponse.class);when(r.statusCode()).thenReturn(status);when(r.body()).thenReturn(body.getBytes(StandardCharsets.UTF_8));return r;}
  String body(HttpRequest request)throws Exception{var result=new CompletableFuture<String>();var bytes=new ByteArrayOutputStream();request.bodyPublisher().orElseThrow().subscribe(new Flow.Subscriber<ByteBuffer>(){public void onSubscribe(Flow.Subscription s){s.request(Long.MAX_VALUE);}public void onNext(ByteBuffer b){byte[] next=new byte[b.remaining()];b.get(next);bytes.writeBytes(next);}public void onError(Throwable t){result.completeExceptionally(t);}public void onComplete(){result.complete(bytes.toString(StandardCharsets.UTF_8));}});return result.get(5,TimeUnit.SECONDS);}
