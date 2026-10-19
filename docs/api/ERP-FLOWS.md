@@ -88,3 +88,16 @@ en su ficha; una dirección adicional no sustituye automáticamente el snapshot 
 GET `/audit` requiere audit:read y devuelve eventos paginados con actor, fecha, operación,
 entidad, sucursal y detalles. Sin branch:all solo muestra sucursales asignadas y eventos
 del ámbito de empresa. Consultar SECURITY-FLOWS para roles, sesiones e invitaciones.
+
+## RIDE PDF de certificación
+
+`GET /api/v1/companies/{company}/sri/invoices/{id}/ride.pdf` devuelve application/pdf
+como adjunto y Cache-Control: no-store. Conserva permisos sri:read, pertenencia y
+restricción de sucursal; UUID solo no autoriza. Requiere AUTHORIZED (409 antes),
+y rechaza ambiente distinto de pruebas. El endpoint HTML existente se conserva.
+
+PDFBox 3.0.8 genera páginas sin navegador, JavaScript ni descargas externas, con fuente
+Liberation Sans incluida y embebida. Fuente de versión: https://pdfbox.apache.org/3.0/getting-started.html
+Se conservan valores del XML y autorización; cada página indica pruebas y número de factura.
+La clave permanece textual. Ficha SRI 2.34, numerales 9.19–9.21: código de barras opcional.
+No se presenta la revisión visual sintética como aprobación tributaria oficial.

@@ -86,6 +86,7 @@ try {
                 Invoke-WebRequest -Uri "$base/api/v1$path/artifacts/$artifact" -Headers $headers -TimeoutSec 30 -MaximumRedirection 0 -OutFile (Join-Path $folder "$artifact.xml")
             }
             Invoke-WebRequest -Uri "$base/api/v1$path/ride" -Headers $headers -TimeoutSec 30 -MaximumRedirection 0 -OutFile (Join-Path $folder 'ride.html')
+            Invoke-WebRequest -Uri "$base/api/v1$path/ride.pdf" -Headers $headers -TimeoutSec 30 -MaximumRedirection 0 -OutFile (Join-Path $folder 'ride.pdf')
             Get-ChildItem -LiteralPath $folder -File | Get-FileHash -Algorithm SHA256 | Select-Object @{Name='File';Expression={Split-Path $_.Path -Leaf}},Hash | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $folder 'sha256.json')
             Write-Output "Evidencias privadas en $folder. No subirlas a Git ni adjuntarlas a chats."
         }

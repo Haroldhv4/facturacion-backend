@@ -2883,6 +2883,47 @@
         }
       }
     },
+    "/api/v1/companies/{company}/sri/invoices/{id}/ride.pdf": {
+      "get": {
+        "tags": [
+          "sri-controller"
+        ],
+        "operationId": "ridePdf",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/companies/{company}/sri/invoices/{id}/artifacts/{type}": {
       "get": {
         "tags": [

@@ -45,12 +45,18 @@ $replay=Api Post '/sri/invoices' $issue
 if($invoice.id -ne $replay.id -or $invoice.accessKey.Length -ne 49){throw 'SRI idempotency failed'}
 $xml=Invoke-WebRequest "$Base/api/v1/companies/$Company/sri/invoices/$($invoice.id)/artifacts/GENERATED" -Headers @{Authorization="Bearer $Token"}
 if(!$xml.Content.Contains('RUC Proveedor')){throw 'SRI XML failed'}
+$rideDenied=$false
+try{Api Get "/sri/invoices/$($invoice.id)/ride.pdf" $null | Out-Null}catch{if([int]$_.Exception.Response.StatusCode -eq 409){$rideDenied=$true}else{throw}}
+if(!$rideDenied){throw 'PDF available before official authorization'}
+$anonymousDenied=$false
+try{Invoke-WebRequest "$Base/api/v1/companies/$Company/sri/invoices/$($invoice.id)/ride.pdf" | Out-Null}catch{if([int]$_.Exception.Response.StatusCode -eq 401){$anonymousDenied=$true}else{throw}}
+if(!$anonymousDenied){throw 'PDF endpoint accepted anonymous access'}
 $roles=Api Get '/roles' $null
 if(!($roles | Where-Object code -eq 'CASHIER')){throw 'Operational role catalog missing'}
 $audit=Api Get '/audit?size=100' $null
 if(!($audit.content | Where-Object operation -eq 'payment.post')){throw 'Payment audit missing'}
 $other=Invoke-RestMethod "$Base/api/v1/companies" -Method Post -Headers @{Authorization="Bearer $Token"} -ContentType 'application/json' -Body (@{ruc='1799999999005';legalName='Other ERP tenant'} | ConvertTo-Json)
-foreach($path in @("/catalog/products/$($product.id)","/documents/$($sale.id)","/inventory/warehouses/$($warehouse.id)/stock","/sri/invoices/$($invoice.id)","/payments/documents/$($sale.id)")){
+foreach($path in @("/catalog/products/$($product.id)","/documents/$($sale.id)","/inventory/warehouses/$($warehouse.id)/stock","/sri/invoices/$($invoice.id)","/sri/invoices/$($invoice.id)/ride.pdf","/payments/documents/$($sale.id)")){
  $denied=$false
  try{Invoke-RestMethod "$Base/api/v1/companies/$($other.id)$path" -Headers @{Authorization="Bearer $Token"} | Out-Null}catch{if([int]$_.Exception.Response.StatusCode -eq 404){$denied=$true}else{throw}}
  if(!$denied){throw "Cross-tenant resource exposed: $path"}

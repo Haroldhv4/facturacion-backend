@@ -103,8 +103,8 @@ Solo después de AUTHORIZED:
 pwsh -File .\scripts\sri-certification.ps1 -Action Download -CompanyId $company -InvoiceId $invoice
 ```
 
-Guarda GENERATED, SIGNED, AUTHORIZATION, RIDE HTML y hashes en una carpeta privada local
-fuera del repositorio. El RIDE todavía es HTML imprimible, no PDF generado en servidor.
+Guarda GENERATED, SIGNED, AUTHORIZATION, RIDE HTML/PDF y hashes en una carpeta privada local
+fuera del repositorio. El PDF se genera en servidor y requiere estado AUTHORIZED y permisos.
 La aceptación debe comprobar número/fecha de autorización, ambiente PRUEBAS y coincidencia
 del comprobante firmado. Respuesta alterada, incompleta o de otro ambiente no autoriza.
 Las evidencias contienen datos personales: no adjuntarlas a chats ni subirlas a Git.

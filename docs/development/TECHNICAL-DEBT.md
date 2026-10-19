@@ -21,7 +21,8 @@ del informe parcial. No equivale a autorización de operación productiva.
   y compensaciones tributarias se implementarán con sus documentos específicos.
 - Reportes son operativos: compras representa importe ordenado confirmado y stock es actual.
   No se implementó contabilidad general, conciliación bancaria ni cierre fiscal.
-- RIDE es HTML imprimible, sin generación PDF del lado servidor; puerto reemplazable.
+- RIDE HTML y PDF servidor para certificación; falta evaluación oficial del formato con
+  el emisor. PDF no habilita otros regímenes ni producción.
 - Las direcciones adicionales no sustituyen automáticamente la dirección fiscal del cliente.
 - Roles son plantillas globales inmutables mediante API, asignadas por empresa. No existe edición
   libre de plantillas globales por clientes; se evita alterar permisos de otras empresas.

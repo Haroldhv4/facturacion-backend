@@ -13,6 +13,7 @@ import org.springframework.http.HttpStatus;
  @PostMapping("/invoices") @ResponseStatus(HttpStatus.CREATED)public Invoice issue(@PathVariable UUID company,@Valid @RequestBody Issue r){return service.issue(company,r);}
  @GetMapping("/invoices/{id}")public Invoice get(@PathVariable UUID company,@PathVariable UUID id){return service.get(company,id);}
  @GetMapping("/invoices")public List<Invoice> list(@PathVariable UUID company,@RequestParam UUID branchId,@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="20")int size){return service.list(company,branchId,page,size);}
+ @GetMapping(value="/invoices/{id}/ride.pdf",produces="application/pdf")public org.springframework.http.ResponseEntity<byte[]> ridePdf(@PathVariable UUID company,@PathVariable UUID id){return org.springframework.http.ResponseEntity.ok().header("Cache-Control","no-store").header("Content-Disposition","attachment; filename=ride-"+id+".pdf").body(renderer.renderPdf(company,id));}
  @PostMapping("/invoices/{id}/process")public Invoice process(@PathVariable UUID company,@PathVariable UUID id){return service.process(company,id);}
  @PostMapping("/invoices/{id}/sign")public Invoice sign(@PathVariable UUID company,@PathVariable UUID id){return service.sign(company,id);}
  @PostMapping("/invoices/{id}/authorization-query")public Invoice queryAuthorization(@PathVariable UUID company,@PathVariable UUID id){return service.queryAuthorization(company,id);}

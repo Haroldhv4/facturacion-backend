@@ -35,6 +35,22 @@ class SriWorkflowIntegrationTest extends CommercialTestSupport {
   when(gateway.authorize(anyInt(),anyString())).thenReturn(new SriGateway.Reply("PENDING","<RespuestaAutorizacionComprobante><numeroComprobantes>0</numeroComprobantes></RespuestaAutorizacionComprobante>"));
  }
  Issue issue(){return new Issue(UUID.randomUUID(),sale,1,method);}
+ @Test void pdfDownloadRequiresAuthorizationAndTenantAccess()throws Exception{
+  var invoice=sri.issue(company,issue());String route="/api/v1/companies/"+company+"/sri/invoices/"+invoice.id()+"/ride.pdf";
+  mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(route).header("Authorization",bearer)).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isConflict());
+  authenticate();sri.sign(company,invoice.id());
+  when(gateway.authorize(1,invoice.accessKey())).thenReturn(new SriGateway.Reply("AUTORIZADO",authorization(invoice.accessKey())));
+  sri.queryAuthorization(company,invoice.id());
+  byte[] bytes=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(route).header("Authorization",bearer))
+    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
+    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().contentType("application/pdf"))
+    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("Cache-Control","no-store")).andReturn().getResponse().getContentAsByteArray();
+  try(var pdf=org.apache.pdfbox.Loader.loadPDF(bytes)){assertTrue(new org.apache.pdfbox.text.PDFTextStripper().getText(pdf).contains(invoice.accessKey()));}
+  mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(route.replace(company.toString(),foreign.toString())).header("Authorization",bearer)).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isNotFound());
+  org.springframework.security.core.context.SecurityContextHolder.clearContext();
+  org.springframework.security.test.context.TestSecurityContextHolder.clearContext();
+  mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(route)).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isUnauthorized());
+ }
  String authorization(String key){
   String xml=db.queryForObject("SELECT generated_xml FROM app.electronic_invoices WHERE company_id=? AND sale_id=?",String.class,company,sale);
   return "<RespuestaAutorizacionComprobante><autorizaciones><autorizacion><estado>AUTORIZADO</estado><numeroAutorizacion>"+key+"</numeroAutorizacion><fechaAutorizacion>2026-10-18T12:00:00-05:00</fechaAutorizacion><ambiente>PRUEBAS</ambiente><comprobante><![CDATA["+xml+"]]></comprobante></autorizacion></autorizaciones></RespuestaAutorizacionComprobante>";
@@ -107,6 +123,15 @@ class SriWorkflowIntegrationTest extends CommercialTestSupport {
  @Test void matchingNumberWithAlteredInvoiceNeverAuthorizes(){
   var invoice=sri.issue(company,issue());sri.sign(company,invoice.id());
   String response=authorization(invoice.accessKey()).replace("<importeTotal>10.00</importeTotal>","<importeTotal>11.00</importeTotal>");
+  assertNotEquals(authorization(invoice.accessKey()),response);
+  when(gateway.authorize(1,invoice.accessKey())).thenReturn(new SriGateway.Reply("AUTORIZADO",response));
+  assertEquals("RETRY_PENDING",sri.queryAuthorization(company,invoice.id()).status());
+  assertThrows(NotFoundException.class,()->sri.artifact(company,invoice.id(),Artifact.AUTHORIZATION));
+  verify(gateway,never()).receive(anyInt(),anyString());
+ }
+ @Test void whitespaceAddedToSignedInvoiceNeverAuthorizes(){
+  var invoice=sri.issue(company,issue());sri.sign(company,invoice.id());
+  String response=authorization(invoice.accessKey()).replace("<infoTributaria>","\n<infoTributaria>");
   assertNotEquals(authorization(invoice.accessKey()),response);
   when(gateway.authorize(1,invoice.accessKey())).thenReturn(new SriGateway.Reply("AUTORIZADO",response));
   assertEquals("RETRY_PENDING",sri.queryAuthorization(company,invoice.id()).status());
