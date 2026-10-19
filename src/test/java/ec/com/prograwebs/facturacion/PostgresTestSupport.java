@@ -13,6 +13,9 @@ public abstract class PostgresTestSupport {
         properties.add("spring.datasource.username",POSTGRES::getUsername);
         properties.add("spring.datasource.password",POSTGRES::getPassword);
         properties.add("app.bootstrap.enabled",() -> "false");
+        properties.add("app.sri.network-enabled",() -> "false");
+        properties.add("app.sri.production-enabled",() -> "false");
+        properties.add("app.sri.worker-enabled",() -> "false");
         properties.add("app.cors.allowed-origins",() -> "http://localhost:5173");
     }
 }

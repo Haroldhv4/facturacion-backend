@@ -1,6 +1,20 @@
-param([int]$AppPort = 18089, [int]$DbPort = 55439)
+param([int]$AppPort = 18089, [int]$DbPort = 55439, [switch]$ExportOpenApi)
 $ErrorActionPreference = 'Stop'
 $project = 'facturacion-acceptance-' + [guid]::NewGuid().ToString('N').Substring(0,12)
+$root = Split-Path $PSScriptRoot -Parent
+$names = @('DB_USERNAME','DB_PASSWORD','DB_NAME','DB_PORT','APP_PORT','APP_BOOTSTRAP_ENABLED','APP_BOOTSTRAP_EMAIL','APP_BOOTSTRAP_PASSWORD','APP_BOOTSTRAP_NAME','SRI_ENCRYPTION_KEY','SRI_NETWORK_ENABLED','SRI_PRODUCTION_ENABLED','SRI_WORKER_ENABLED')
+$saved = @{}
+foreach ($name in $names) { $saved[$name] = [Environment]::GetEnvironmentVariable($name, 'Process') }
+# General acceptance must never inherit official transport or certificate secrets.
+$env:SRI_NETWORK_ENABLED = 'false'
+$env:SRI_PRODUCTION_ENABLED = 'false'
+$env:SRI_WORKER_ENABLED = 'false'
+$env:SRI_ENCRYPTION_KEY = ''
+$env:DB_NAME = 'acceptance'
+function Compose {
+    & docker compose --project-directory $root --env-file "$root/.env.example" -f "$root/compose.yml" -p $project --profile app @args
+    if ($LASTEXITCODE -ne 0) { throw 'Acceptance Compose command failed' }
+}
 $env:DB_USERNAME = 'acceptance'
 $env:DB_PASSWORD = [guid]::NewGuid().ToString('N')
 $env:DB_PORT = "$DbPort"
@@ -26,8 +40,7 @@ function ExpectStatus($expected, $method, $path, $body, $token) {
 }
 try {
     # A unique Compose project ensures all created volumes belong to this test run.
-    docker compose -p $project --profile app up --build -d
-    if ($LASTEXITCODE -ne 0) { throw 'Compose startup failed' }
+    Compose up --build -d
     $ready=$false
     for ($attempt=0; $attempt -lt 60; $attempt++) {
         try {
@@ -60,6 +73,10 @@ try {
     ExpectStatus 401 Post '/api/v1/auth/refresh' @{refreshToken=$member.refreshToken} $null
     ExpectStatus 401 Get "/api/v1/companies/$($company.id)" $null $rotated.accessToken
     $openapi=Request Get '/v3/api-docs' $null $null
+    if ($ExportOpenApi) {
+        $openapi.servers = @(@{url='/'})
+        $openapi | ConvertTo-Json -Depth 100 | Set-Content -LiteralPath "$root/docs/api/openapi.json" -Encoding utf8
+    }
     if (!$openapi.paths.'/api/v1/auth/login') { throw 'Missing OpenAPI login contract' }
     foreach($path in @('/api/v1/companies/{company}/catalog/products','/api/v1/companies/{company}/documents','/api/v1/companies/{company}/payments/methods','/api/v1/companies/{company}/reports/totals','/api/v1/companies/{company}/sri/invoices','/api/v1/me/sessions')) {
         if($openapi.paths.PSObject.Properties.Name -notcontains $path){throw "Missing OpenAPI contract: $path"}
@@ -67,6 +84,7 @@ try {
     Write-Output 'PASS: Compose, bootstrap, login, company/branch/user/customer creation, RBAC, isolation, pagination, refresh replay, OpenAPI.'
 } finally {
     if ($project -notmatch '^facturacion-acceptance-[a-f0-9]{12}$') { throw 'Invalid test cleanup target' }
-    docker compose -p $project --profile app down -v
-    Remove-Item Env:DB_PASSWORD,Env:APP_BOOTSTRAP_PASSWORD -ErrorAction SilentlyContinue
+    try { Compose down -v } finally {
+        foreach ($name in $names) { [Environment]::SetEnvironmentVariable($name, $saved[$name], 'Process') }
+    }
 }
