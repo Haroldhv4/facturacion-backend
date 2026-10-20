@@ -37,6 +37,19 @@ class SriWorkflowIntegrationTest extends CommercialTestSupport {
   when(gateway.authorize(anyInt(),anyString())).thenReturn(new SriGateway.Reply("PENDING","<RespuestaAutorizacionComprobante><numeroComprobantes>0</numeroComprobantes></RespuestaAutorizacionComprobante>"));
  }
  Issue issue(){return new Issue(UUID.randomUUID(),sale,1,method);}
+ @Test void storedSigningCertificateIsReusedAcrossTwoInvoices(){
+  byte[] before=db.queryForObject("SELECT encrypted_bundle FROM app.sri_certificates WHERE company_id=?",byte[].class,company);
+  var first=sri.issue(company,issue());
+  assertEquals("SIGNED",sri.sign(company,first.id()).status());
+  var secondSale=documents.create(company,request(Kind.SALE,"1")).id();
+  documents.confirm(company,secondSale,new Action(UUID.randomUUID()));
+  var second=sri.issue(company,new Issue(UUID.randomUUID(),secondSale,1,method));
+  assertEquals("SIGNED",sri.sign(company,second.id()).status());
+  assertNotEquals(first.id(),second.id());
+  assertArrayEquals(before,db.queryForObject("SELECT encrypted_bundle FROM app.sri_certificates WHERE company_id=?",byte[].class,company));
+  assertTrue(sri.certificateStatus(company).configured());
+  verify(signer,times(3)).sign(anyString(),any(byte[].class),any(char[].class)); // 1 enrolment, 2 invoice signatures
+ }
  @Test void certificateStatusIsPrivateAndDoesNotExposeSigningMaterial()throws Exception{
   var uri="/api/v1/companies/"+company+"/sri/certificate/status";
   assertTrue(sri.certificateStatus(company).configured());
