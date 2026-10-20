@@ -33,7 +33,23 @@ foreach($key in @('DB_NAME','DB_USERNAME','DB_PASSWORD','DB_PORT','APP_PORT','AP
     $saved[$key]=[Environment]::GetEnvironmentVariable($key,'Process')
 }
 
-# Las respuestas sintéticas cubren TODAS las preguntas de los scripts invocados.
+# Detectar errores de sintaxis ANTES de crear proyectos/volumenes Docker.
+foreach ($file in @('prepare-certification-invoice.ps1','certification-environment.ps1','acceptance-certification-wizard.ps1')) {
+    $tokens=$null
+    $parseErrors=$null
+    [System.Management.Automation.Language.Parser]::ParseFile(
+        (Join-Path $PSScriptRoot $file), [ref]$tokens, [ref]$parseErrors
+    ) | Out-Null
+    if (@($parseErrors).Count -gt 0) {
+        foreach ($err in $parseErrors) {
+            Write-Warning "PARSE FAILED $file line $($err.Extent.StartLineNumber): $($err.ErrorId)"
+        }
+        throw "Script invalido: $file. No se inicia Docker."
+    }
+}
+Write-Output 'PASS PARSE: 3 scripts PowerShell sintacticamente validos; no se inicio Docker para verificarlos.'
+
+# Las respuestas sinteticas cubren TODAS las preguntas de los scripts invocados.
 # Si aparece una nueva pregunta, fallar en lugar de aceptar datos no revisados.
 function Read-Host {
     param([string]$Prompt,[switch]$AsSecureString)
@@ -122,7 +138,13 @@ try {
     Write-Output 'PASS SRI OFFLINE: ambiente 1, no SIGNED ni proceso externo, 3 flags deshabilitados.'
     Write-Output 'PASS ISOLATION: proyecto Docker desechable con datos sinteticos, sin tocar certificacion del propietario.'
 } catch {
-    throw "Aceptacion del asistente fallida en fase $stage; NO repetir contra datos reales."
+    $errorType=$_.Exception.GetType().Name
+    $failureLine=$_.InvocationInfo.ScriptLineNumber
+    $httpStatus=$null
+    if ($null -ne $_.Exception.Response) {
+        try { $httpStatus=[int]$_.Exception.Response.StatusCode } catch {}
+    }
+    throw "Aceptacion sintetica FALLIDA, etapa=$stage; tipo=$errorType; linea=$failureLine; HTTP=$(if($null -eq $httpStatus){'N/A'}else{$httpStatus}). No repetir contra datos reales."
 } finally {
     try {
         if ($project -notmatch '^facturacion-certification-test-[a-f0-9]{12}$') { throw 'Proyecto de cleanup invalido.' }
