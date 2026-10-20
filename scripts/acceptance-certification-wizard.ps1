@@ -53,7 +53,7 @@ Write-Output 'PASS PARSE: 3 scripts PowerShell sintacticamente validos; no se in
 # funciones repetidas podria ser sintacticamente valida y ejecutar pasos duplicados.
 $wizardSource = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'prepare-certification-invoice.ps1') -Raw
 foreach ($marker in @('[CmdletBinding()]','function AskDate(','function Api(','function Create(')) {
-    if (($wizardSource.Split([string[]]@($marker),[StringSplitOptions]::None).Length - 1) -ne 1) {
+    if (([regex]::Matches($wizardSource,[regex]::Escape($marker)).Count) -ne 1) {
         throw "El asistente tiene codigo duplicado o incompleto: $marker. No se inicia Docker."
     }
 }
