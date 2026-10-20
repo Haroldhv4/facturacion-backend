@@ -124,6 +124,39 @@ Salida local del propietario, tras `10ff7c4`:
 `PASS SRI OFFLINE` y `PASS ISOLATION`, y mantener bloqueada la
 habilitación de red oficial hasta entonces.
 
+## Cierre de aceptación sintética — 2026-10-19
+
+**Resultado confirmado por la salida PowerShell del propietario, commit `46cbdee`:**
+- `PASS PARSE`: sintaxis PowerShell correcta.
+- `PASS STRUCTURE`: sin encabezados ni funciones duplicadas.
+- `PASS WIZARD`: creación HTTP real con backend Java y PostgreSQL; empresa,
+  sucursal, catálogo, servicio, venta confirmada, factura `GENERATED` y XML.
+  Se verificó recuperación interactiva de fecha anterior a vigencia.
+- `PASS SRI OFFLINE`: ambiente 1; factura sin firma ni transmisión, con
+  `SRI_NETWORK_ENABLED=false`, `SRI_PRODUCTION_ENABLED=false` y
+  `SRI_WORKER_ENABLED=false`.
+- `PASS ISOLATION`: proyecto efímero
+  `facturacion-certification-test-c8e0dac5371b` eliminado correctamente
+  (`backend`, `postgres`, red y volumen). Base persistente del propietario
+  no intervenida.
+
+Fixture: subtotal 10,00 USD + IVA sintético de 15 % (código SRI 4),
+total 11,50 USD. Los UUID del fixture **no pueden reutilizarse**, porque
+el volumen fue eliminado. Estos datos sintéticos no son comprobantes autorizados
+por el SRI.
+
+La prueba focalizada Java `SriWorkflowIntegrationTest` ya había terminado
+con 30/30 y `BUILD SUCCESS` en la ejecución local previa; no se modificó
+Java después. **No es necesario repetir la aceptación sintética** para
+proceder al siguiente hito.
+
+**Siguiente hito:** iniciar `facturacion-certification-local` manteniendo
+secretos DPAPI y volumen PostgreSQL intactos, preparar **una sola** factura
+con los datos reales y verificaciones fiscales aportados por el propietario,
+importar PKCS12 local, firmar XML y comprobar huella pública. El envío oficial
+sigue pendiente de autorización explícita del usuario; ambiente productivo
+permanece bloqueado.
+
 ## Criterios de aceptación pendientes
 
 1. Ejecución en Windows: `./mvnw.cmd -Dtest=SriWorkflowIntegrationTest test`. Nueva prueba comprueba que dos facturas reutilizan el mismo paquete cifrado, y nueva prueba GET valida 200/403 sin secretos.
