@@ -99,6 +99,31 @@ La ejecución del propietario con commit `ba903fe` demostró:
 
 **Pendiente:** repetir **solo** `pwsh -NoProfile -File .\\scripts\\acceptance-certification-wizard.ps1` y comprobar `PASS WIZARD`, `PASS SRI OFFLINE` y `PASS ISOLATION`. No volver a correr las 30 pruebas Java salvo nuevo cambio Java. El entorno de certificación persistente no fue tocado.
 
+## Resultado más reciente de aceptación (19-10-2026)
+
+Salida local del propietario, tras `10ff7c4`:
+- `PASS PARSE` y `PASS STRUCTURE`.
+- Docker efímero healthy, backend HTTP real, reconducción correcta de fecha incorrecta.
+- Asistente terminó con `PREPARADO`, factura `GENERATED`, IVA de ejemplo
+  15 % y total estimado $11,50. El proceso **no llegó a los PASS finales**
+  porque la comprobación `if ($script:emissionPromptCount -ne 2)` del test
+  falló en la línea 120. La fase consignada fue `wizard API HTTP real`.
+- La advertencia de fecha inválida y posterior generación muestran dos
+  respuestas del simulador. El contador usaba ámbito `script:`, que depende
+  del script ejecutado y no conserva necesariamente el estado de la prueba
+  invocadora. Se cambió por una **tabla mutable compartida** en el fixture:
+  `$fixtureAnswerState.emissionPromptCount`.
+- Todos los contenedores/red/volumen del fixture se retiraron tras la
+  excepción. No hay evidencia de cambios a `facturacion-certification-local`
+  ni de transmisión al SRI.
+- Las **30 pruebas Java del flujo SRI habían aprobado** en la corrida previa;
+  no hay cambios Java nuevos que obliguen a repetirlas en esta corrección.
+
+**Verificación pendiente de la corrección:** volver a ejecutar solo
+`acceptance-certification-wizard.ps1`, esperar `PASS WIZARD`,
+`PASS SRI OFFLINE` y `PASS ISOLATION`, y mantener bloqueada la
+habilitación de red oficial hasta entonces.
+
 ## Criterios de aceptación pendientes
 
 1. Ejecución en Windows: `./mvnw.cmd -Dtest=SriWorkflowIntegrationTest test`. Nueva prueba comprueba que dos facturas reutilizan el mismo paquete cifrado, y nueva prueba GET valida 200/403 sin secretos.
