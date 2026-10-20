@@ -231,6 +231,51 @@ no declarar carga de certificado aprobada hasta obtener `CONFIGURADO`
 y verificación independiente. Las 30 pruebas Java y 5 comprobaciones
 del asistente ya aprobadas no se repiten por este cambio PowerShell.
 
+## Segundo diagnóstico de certificado real: HTTP 400 (19-10-2026)
+
+El propietario ejecutó `CertificateStatus` y obtuvo `PENDIENTE`.
+Tras `git pull`, el script nuevo confirmó que .NET **abrió el
+PKCS12 localmente y obtuvo su huella pública**; la siguiente petición
+HTTP de carga terminó en `HttpResponseException` con estado **400**.
+No puede afirmarse que el backend haya almacenado el certificado; se
+mantiene la factura original en `GENERATED` y la red oficial SRI apagada.
+
+**Hipótesis abiertas, no conclusiones:** conflicto de enlace del campo
+multiformulario `password` (antes anotado `@RequestPart`), diferencia
+de soporte PKCS12 entre .NET/Java, clave de firma no reconocida por Java,
+vigencia, cadena, política RSA o autoverificación XAdES. El HTTP 400
+previo no identificaba el motivo exacto.
+
+Cambios de diagnóstico/compatibilidad en la misma rama de PR:
+- Contrato multipart: `file` se recibe con `@RequestPart` y el
+  campo de formulario simple `password` con `@RequestParam`.
+- `Pkcs12Signer` no expone excepciones Java de proveedor: comunica
+  una fase enumerada, cerrada, sin ruta, nombre, emisor del certificado,
+  contraseñas, alias, sujetos o materia privada.
+- `ApiExceptionHandler` devuelve únicamente header
+  `X-Sri-Certificate-Stage` si el error se produjo dentro del
+  validador PKCS12. Valores: `PKCS12_OPEN`, `SIGNING_KEY`,
+  `CERTIFICATE_VALIDITY`, `CERTIFICATE_CHAIN`,
+  `KEY_ALGORITHM`, `XML_SIGNATURE`, `SIGNATURE_SELF_CHECK`.
+- PowerShell **solo** muestra un código que coincida con esa lista
+  blanca; de otro modo indica `N/A`. **N/A + 400** aún puede significar
+  un fallo de transporte multipart anterior al validador.
+- Dos pruebas de integración adicionales cubren PUT HTTP positivo con
+  password como parámetro text/plain y rechazo con fase sin secretos.
+  `Pkcs12SignerTest` añade prueba de la firma del XML mínimo que se
+  utiliza en la importación y exige fase correcta ante contraseña
+  sintética errónea.
+
+**Pendiente, requiere equipo Windows del propietario:** ejecutar solo
+`Pkcs12SignerTest` y `SriWorkflowIntegrationTest`, luego reconstruir
+el backend con `certification-environment.ps1 -Action Start` **sin red**.
+Consultar `CertificateStatus` antes de reintentar importación, y en caso
+de `PENDIENTE` intentar una sola carga local con la misma ruta y
+contraseña. Compartir únicamente código de etapa y HTTP saneados;
+nunca copiar cuerpo de error, clave o .p12 a Git/chat. Si
+`CONFIGURADO`, no repetir el PUT. El repositorio no puede probar con el
+PKCS12 real.
+
 ## Criterios de aceptación pendientes
 
 1. Ejecución en Windows: `./mvnw.cmd -Dtest=SriWorkflowIntegrationTest test`. Nueva prueba comprueba que dos facturas reutilizan el mismo paquete cifrado, y nueva prueba GET valida 200/403 sin secretos.
