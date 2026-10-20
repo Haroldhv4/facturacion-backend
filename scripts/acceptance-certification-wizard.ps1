@@ -23,7 +23,7 @@ if (!$fixtureFull.StartsWith($target,[StringComparison]::OrdinalIgnoreCase) -or
 
 $adminEmail='certification-fixture@example.test'
 $adminPassword='Fixture-'+[guid]::NewGuid().ToString('N')
-$script:emissionPromptCount=0
+$fixtureAnswerState = @{ emissionPromptCount = 0 }
 $base='http://127.0.0.1:18881'
 $stage='startup'
 $sriFlags=@('SRI_NETWORK_ENABLED','SRI_PRODUCTION_ENABLED','SRI_WORKER_ENABLED')
@@ -84,7 +84,7 @@ function Read-Host {
         '^Obligado a llevar contabilidad' { return 'NO' }
         '^RUC del proveedor del software' { return '1799999999001' }
         '^Inicio VERIFICADO del perfil' { return (Get-Date -Format 'yyyy-MM-dd') }
-        '^Fecha real de emision' { $script:emissionPromptCount++; if ($script:emissionPromptCount -eq 1) { return '2024-04-03' }; return (Get-Date -Format 'yyyy-MM-dd') }
+        '^Fecha real de emision' { $fixtureAnswerState.emissionPromptCount++; if ($fixtureAnswerState.emissionPromptCount -eq 1) { return '2024-04-03' }; return (Get-Date -Format 'yyyy-MM-dd') }
         '^Escriba PERFIL GENERAL' { return 'PERFIL GENERAL' }
         '^Comprador NATURAL' { return 'NATURAL' }
         '^Identificacion comprador' { return 'RUC' }
@@ -117,7 +117,7 @@ try {
     if ($state.status -ne 'PREPARED' -or !$state.companyId -or !$state.invoiceId -or !$state.saleId) {
         throw 'El asistente no terminó en PREPARED con identificadores.'
     }
-    if ($script:emissionPromptCount -ne 2) { throw 'Fecha anterior a vigencia no fue repreguntada: regresion de validacion.' }
+    if ($fixtureAnswerState.emissionPromptCount -ne 2) { throw "Se esperaban dos capturas de fecha; detectadas: $($fixtureAnswerState.emissionPromptCount)." }
     $stage='API assertions'
     $body=@{email=$adminEmail;password=$adminPassword}|ConvertTo-Json -Compress
     $login=Invoke-RestMethod "$base/api/v1/auth/login" -Method POST -ContentType 'application/json' -Body $body -TimeoutSec 20 -MaximumRedirection 0
