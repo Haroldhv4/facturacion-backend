@@ -37,6 +37,28 @@ Resultados esperados: PASS PREFLIGHT, PASS BARRERAS y PASS SECRETOS.
 No avanzar al asistente de escritura si falla esta lectura.
 Este preflight nuevo también está pendiente de ejecución real supervisada en Windows.
 
+## Prueba integrada sin datos reales — obligatoria antes de preparar el emisor
+
+El nuevo script de aceptación **no usa** el proyecto persistente del propietario.
+Crea un proyecto aleatorio con nombre facturacion-certification-test-..., API en 18881,
+PostgreSQL en 55451, y un almacén DPAPI sintético bajo target. El simulador responde
+a las preguntas con datos inventados exclusivamente para pruebas internas y comprueba
+por HTTP la creación de empresa, servicio, venta confirmada y XML GENERATED.
+Confirma la ausencia de firma y el bloqueo de red/producción/worker.
+
+~~~powershell
+pwsh -NoProfile -File .\scripts\acceptance-certification-wizard.ps1
+~~~
+
+**Esperar las tres líneas PASS WIZARD, PASS SRI OFFLINE y PASS ISOLATION.**
+La ejecución puede reconstruir la imagen Docker del backend y tardar varios minutos.
+La prueba elimina exclusivamente su proyecto y volumen efímeros, nunca
+facturacion-certification-local ni sus secretos. Si falla, no crear la factura real:
+conservar la salida saneada para diagnóstico y corregir el problema.
+
+No se ha ejecutado aún esta nueva aceptación en Windows; su presencia en el PR no
+equivale a una prueba superada.
+
 ## Cómo se ejecuta
 
 Desde la raíz de facturacion-backend, con PowerShell 7 y Docker Desktop Linux iniciados:
@@ -67,6 +89,6 @@ No ejecutar down -v ni borrar el archivo protegido secrets.clixml. La base de de
 
 ## Pruebas pendientes
 
-La lógica usa los DTO y rutas existentes que se prueban en scripts/acceptance-erp.ps1, pero **este nuevo asistente interactivo todavía no se ha ejecutado en el equipo del usuario**. Antes de fusionar, revisar su comportamiento y hacer una prueba supervisada con datos sintéticos en una instalación desechable. No asumir que una ejecución exitosa de GENERATED demuestra validez tributaria ni autorización oficial.
+El asistente incorpora un modo aislado `-AcceptanceId`, restringido al proyecto de prueba aleatorio creado por el harness. **La aceptación integrada nueva todavía no se ha ejecutado en el equipo del usuario** y el flujo con datos reales sigue sin ejecutarse. Antes de fusionar, revisar su comportamiento y hacer una prueba supervisada con datos sintéticos en una instalación desechable. No asumir que una ejecución exitosa de GENERATED demuestra validez tributaria ni autorización oficial.
 
 Riesgos pendientes: validación independiente de códigos/impuestos SRI, revisión humana de datos, fallo entre respuesta HTTP y guardado de ID, recuperación de altas incompletas. No se ha hecho ningún envío a servicios oficiales.
