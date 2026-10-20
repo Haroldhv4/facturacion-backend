@@ -325,6 +325,39 @@ Evidencia remitida por el propietario tras actualizar a `c334372`:
 
 **Próximo paso aprobado:** realizar **un solo intento** de `-Action Certificate` con el PKCS12 que el propietario guarda fuera del repositorio; posteriormente comprobar `CertificateStatus`. Si falla, transmitir únicamente el código HTTP y la fase PKCS12 incluida en la lista blanca; no registrar ni adjuntar contraseñas, RUC, certificados, tokens, XML ni cuerpos de error. Si se confirma `CONFIGURADO`, conservar el certificado y pasar a revisión fiscal del XML antes de firmar. No regenerar la factura, no habilitar red SRI ni producción por esta revalidación.
 
+## Resultado de diagnóstico definitivo PKCS12 (20-10-2026)
+
+En el ambiente local persistente, el proveedor de firma devolvió **HTTP 400**
+con código seguro `CERTIFICATE_VALIDITY` al intentar importar el
+PKCS12 legítimo. La lectura con .NET de ese mismo archivo, de forma local
+y sin transmitirlo, confirmó que el **certificado está vencido**:
+su fin de vigencia fue noviembre de 2025, anterior a la fecha de
+diagnóstico (20 de octubre de 2026). Los relojes de Windows (UTC-5)
+y del contenedor Docker (UTC) estaban sincronizados.
+
+**Conclusión:** el bloqueo criptográfico de vigencia es esperado y
+correcto. No hay evidencia que justifique seguir cambiando el
+`Pkcs12Signer`, la contraseña, el flujo multipart, el reloj o los
+criterios de validación para hacer pasar este certificado. No admitir
+un PKCS12 vencido, ni siquiera para homologación SRI.
+
+**Estado pendiente:** `CertificateStatus=PENDIENTE`; factura
+original `GENERATED`, no firmada ni enviada; ambiente productivo,
+red SRI y worker bloqueados. La evidencia del propietario registra
+32/32 pruebas HTTP SRI y 6/6 pruebas de firma sintética aprobadas
+con la última corrección. No reutilizar la clave privada del PKCS12
+vencido; conservarla fuera de Git únicamente para gestión legítima
+del titular.
+
+**Próxima dependencia externa:** el propietario obtiene un PKCS12
+vigente apto para el RUC y con facultad de representación del
+firmante según la entidad emisora. Validar en local la fecha,
+titularidad, cadena y alcance de uso del nuevo certificado antes de
+`Certificate`, confirmar `CONFIGURADO` y revisar íntegramente
+los datos fiscales pendientes del XML `GENERATED` antes de `Sign`
+y cualquier `Submit`. No generar otra factura sin conciliar el
+comprobante ya creado, ni desbloquear SRI por esta actividad.
+
 ## Criterios de aceptación pendientes
 
 1. Ejecución en Windows: `./mvnw.cmd -Dtest=SriWorkflowIntegrationTest test`. Nueva prueba comprueba que dos facturas reutilizan el mismo paquete cifrado, y nueva prueba GET valida 200/403 sin secretos.
