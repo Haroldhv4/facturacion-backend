@@ -50,7 +50,8 @@ reverso auditado resta el pago una vez. No modificar el importe de un pago hist�
 
 - PUT `/sri/branches/{branch}/configuration`: environment (1 pruebas, 2 producción),
   emissionPoint, matrixAddress, branchAddress, accountingRequired, providerRuc.
-- PUT `/sri/certificate` multipart: file (PKCS12), password. HTTPS obligatorio en ingreso.
+- PUT `/sri/certificate` multipart: file (PKCS12), password. HTTPS obligatorio fuera de loopback.
+- GET `/sri/certificate/status`: `{configured:boolean}`, sin material secreto y `Cache-Control: no-store`; requiere `sri:configure`. Tras cargarlo por empresa, el backend lo reutiliza cifrado para nuevas firmas, sin pedir la contraseña por factura. Sustituirlo requiere confirmación en cliente y autorización administrativa.
 - POST `/sri/invoices`: requestId, saleId, environment, paymentMethodId.
 - GET `/sri/invoices?branchId=...`; GET `/sri/invoices/{id}`.
 - POST `/sri/invoices/{id}/process`: firma/inicia transmisión o consulta pendiente.
