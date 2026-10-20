@@ -1,7 +1,7 @@
 #requires -Version 7.0
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)][ValidateSet('Certificate','Sign','Submit','Query','Download')][string]$Action,
+    [Parameter(Mandatory)][ValidateSet('Certificate','CertificateStatus','Sign','Submit','Query','Download')][string]$Action,
     [Parameter(Mandatory)][guid]$CompanyId,
     [guid]$InvoiceId,
     [uri]$BaseUri = 'http://localhost:18081'
@@ -11,7 +11,7 @@ if ($BaseUri.UserInfo -or $BaseUri.Query -or $BaseUri.Fragment -or
     ($BaseUri.Scheme -ne 'https' -and !($BaseUri.Scheme -eq 'http' -and $BaseUri.IsLoopback))) {
     throw 'Use HTTPS or HTTP loopback without credentials/query in the URL.'
 }
-if ($Action -ne 'Certificate' -and $InvoiceId -eq [guid]::Empty) { throw 'InvoiceId is required.' }
+if ($Action -notin @('Certificate','CertificateStatus') -and $InvoiceId -eq [guid]::Empty) { throw 'InvoiceId is required.' }
 $base = $BaseUri.AbsoluteUri.TrimEnd('/')
 $headers = @{}
 $loginPassword = $null
@@ -49,7 +49,25 @@ try {
     $session = Api POST '/auth/login' @{email=$email;password=[System.Net.NetworkCredential]::new('', $loginPassword).Password}
     $headers.Authorization = "Bearer $($session.accessToken)"
     $scope = "/companies/$CompanyId/sri"
+    if ($Action -eq 'CertificateStatus') {
+        $installed = Api GET "$scope/certificate/status" $null
+        if ($installed.configured) {
+            Write-Output 'Certificado: CONFIGURADO. Se reutilizara para firmar facturas nuevas de esta empresa, sin solicitar de nuevo la clave.'
+        } else {
+            Write-Output 'Certificado: PENDIENTE. Suba su archivo .p12 y clave una sola vez mediante -Action Certificate.'
+        }
+        return
+    }
     if ($Action -eq 'Certificate') {
+        $existing = Api GET "$scope/certificate/status" $null
+        if ($existing.configured) {
+            Write-Output 'Esta empresa ya tiene un certificado cargado y cifrado. La sustitucion requiere confirmacion.'
+            $confirm = Read-Host 'Escriba REEMPLAZAR CERTIFICADO si desea sustituirlo, o ENTER para cancelar'
+            if ($confirm -cne 'REEMPLAZAR CERTIFICADO') {
+                Write-Output 'No se hicieron cambios en el certificado existente.'
+                return
+            }
+        }
         $certificatePath = Read-Host 'Ruta local del PKCS12 (fuera del repositorio)'
         $file = Get-Item -LiteralPath $certificatePath
         $repo = [System.IO.Path]::GetFullPath((Split-Path $PSScriptRoot -Parent)) + [System.IO.Path]::DirectorySeparatorChar
