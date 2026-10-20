@@ -470,6 +470,35 @@ bajo confirmación explícita. La autorización de pruebas,
 de obtenerse, no produce comprobante fiscal válido
 en ambiente productivo.
 
+## Confirmación fiscal del propietario previa a homologación (20-10-2026)
+
+El propietario revisó en su consola privada el XML original de la
+factura de **ambiente 1 / pruebas**, confirmó que los datos expuestos
+son correctos y permitió continuar con la preparación del siguiente
+hito. Esto comprende, según su respuesta, las categorías consultadas:
+datos de emisor, comprador, servicio, direcciones, proveedor de software,
+IVA, perfil tributario y capacidad de firma. Esta confirmación es una
+**declaración del propietario**, no una verificación autónoma contra
+el RUC, RUT, certificados de representación o la normativa tributaria.
+
+**Estado al momento de confirmar:** `SIGNED`, con prueba offline de
+firma y referencias superada. **No** es `AUTHORIZED`, no hay respuesta
+del SRI y no se ha concedido todavía permiso explícito para transmitir
+o habilitar conexiones oficiales de pruebas.
+
+**Siguiente paso requiere autorización aparte y explícita:**
+activar exclusivamente `SRI_NETWORK_ENABLED=true` mediante el
+script de ambiente de certificación, mantener
+`SRI_PRODUCTION_ENABLED=false` y `SRI_WORKER_ENABLED=false`,
+volver a verificar entorno y comprobante existente y ejecutar
+**un único** `Submit` interactivo bajo confirmación local de la
+clave de acceso completa. No repetir `Submit` cuando el resultado
+sea ambiguo; consultar estado/historial y `Query`, respetando la
+espera de `nextAttempt`. Hasta recibir esa autorización,
+mantener la red SRI deshabilitada y no ejecutar acciones de
+recepción. Cualquier respuesta de SRI pertenece a homologación y
+no a validez tributaria en producción.
+
 ## Criterios de aceptación pendientes
 
 1. Ejecución en Windows: `./mvnw.cmd -Dtest=SriWorkflowIntegrationTest test`. Nueva prueba comprueba que dos facturas reutilizan el mismo paquete cifrado, y nueva prueba GET valida 200/403 sin secretos.
