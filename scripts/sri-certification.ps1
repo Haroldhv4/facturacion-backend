@@ -73,8 +73,15 @@ try {
             }
         }
         $stage = 'certificate file selection'
-        $certificatePath = Read-Host 'Ruta local del PKCS12 (fuera del repositorio)'
-        $file = Get-Item -LiteralPath $certificatePath
+        $certificatePath = (Read-Host 'Ruta local del PKCS12 (fuera del repositorio)').Trim()
+        # Read-Host does not parse shell quotes; Windows Explorer sometimes copies
+        # paths surrounded by balanced quotes. Remove only the outer pair.
+        if ($certificatePath.Length -ge 2 -and
+            (($certificatePath.StartsWith('"') -and $certificatePath.EndsWith('"')) -or
+             ($certificatePath.StartsWith("'") -and $certificatePath.EndsWith("'")))) {
+            $certificatePath = $certificatePath.Substring(1, $certificatePath.Length - 2)
+        }
+        $file = Get-Item -LiteralPath $certificatePath -ErrorAction Stop
         $repo = [System.IO.Path]::GetFullPath((Split-Path $PSScriptRoot -Parent)) + [System.IO.Path]::DirectorySeparatorChar
         if ($file.PSIsContainer) { throw 'The path must refer to a PKCS12 file, not a directory.' }
         if ($file.FullName.StartsWith($repo,[StringComparison]::OrdinalIgnoreCase)) { throw 'Move the certificate outside the repository before continuing.' }
