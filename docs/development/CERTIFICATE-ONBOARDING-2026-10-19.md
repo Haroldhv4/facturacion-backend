@@ -313,6 +313,18 @@ realizar un único nuevo intento de importación para obtener
 `X-Sri-Certificate-Stage` saneado. No exponer archivos,
 contraseñas, cuerpos HTTP ni tokens; no emitir otra factura.
 
+## Revalidación exitosa y reconstrucción persistente (2026-10-19, Windows)
+
+Evidencia remitida por el propietario tras actualizar a `c334372`:
+
+- `mvnw.cmd '-Dtest=SriWorkflowIntegrationTest' test`: **32 ejecutadas, 0 fallos, 0 errores, 0 omitidas; BUILD SUCCESS**. La regresión del campo multipart `password` quedó corregida.
+- Testcontainers creó PostgreSQL 18.6 aislado; Flyway validó y aplicó **20 migraciones**.
+- `certification-environment.ps1 -Action Start` reconstruyó e inició satisfactoriamente el backend persistente, con PostgreSQL **healthy**, API en `http://localhost:18081`, ambiente productivo y worker deshabilitados. El proceso **no transmitió al SRI**.
+- Consulta autenticada `sri-certification.ps1 -Action CertificateStatus`: **PENDIENTE**. Aún no se ha cargado certificado de esta empresa en la persistencia.
+- Los seis tests sintéticos `Pkcs12SignerTest` habían aprobado en la ejecución previa (sin modificaciones posteriores en esa clase). No repetirlos para este hito.
+
+**Próximo paso aprobado:** realizar **un solo intento** de `-Action Certificate` con el PKCS12 que el propietario guarda fuera del repositorio; posteriormente comprobar `CertificateStatus`. Si falla, transmitir únicamente el código HTTP y la fase PKCS12 incluida en la lista blanca; no registrar ni adjuntar contraseñas, RUC, certificados, tokens, XML ni cuerpos de error. Si se confirma `CONFIGURADO`, conservar el certificado y pasar a revisión fiscal del XML antes de firmar. No regenerar la factura, no habilitar red SRI ni producción por esta revalidación.
+
 ## Criterios de aceptación pendientes
 
 1. Ejecución en Windows: `./mvnw.cmd -Dtest=SriWorkflowIntegrationTest test`. Nueva prueba comprueba que dos facturas reutilizan el mismo paquete cifrado, y nueva prueba GET valida 200/403 sin secretos.
