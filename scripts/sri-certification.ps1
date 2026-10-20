@@ -1,7 +1,7 @@
 #requires -Version 7.0
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)][ValidateSet('Certificate','CertificateStatus','Sign','Submit','Query','Download')][string]$Action,
+    [Parameter(Mandatory)][ValidateSet('Certificate','CertificateStatus','Review','Sign','Submit','Query','Download')][string]$Action,
     [Parameter(Mandatory)][guid]$CompanyId,
     [guid]$InvoiceId,
     [uri]$BaseUri = 'http://localhost:18081'
@@ -111,6 +111,51 @@ try {
     $invoice = Api GET $path $null
     if ($invoice.environment -ne 1) { throw 'Only SRI certification environment 1 is permitted.' }
     switch ($Action) {
+        'Review' {
+            # Only GET operations. Keep the XML and personal tax fields in memory:
+            # the user reviews them locally, never as chat or repository attachments.
+            $stage = 'read-only fiscal XML review'
+            $raw = Invoke-WebRequest -Uri "$base/api/v1$path/artifacts/GENERATED" -Headers $headers -TimeoutSec 30 -MaximumRedirection 0
+            $xml = ReadInvoiceXml $raw.Content
+            if ($xml.DocumentElement.LocalName -ne 'factura') { throw 'The generated artifact is not an invoice XML.' }
+            $tax = $xml.factura.infoTributaria
+            $info = $xml.factura.infoFactura
+            if ([string]$tax.ambiente -ne '1' -or [string]$tax.claveAcceso -ne [string]$invoice.accessKey) {
+                throw 'Invoice environment or access key mismatch.'
+            }
+            $fiscal = Api GET "$scope/branches/$($invoice.branchId)/configuration?environment=1" $null
+            $lines = @($xml.SelectNodes('/factura/detalles/detalle'))
+            $taxes = @($xml.SelectNodes('/factura/infoFactura/totalConImpuestos/totalImpuesto'))
+            Write-Output '==== VISTA PREVIA FISCAL PRIVADA — NO COMPARTIR ESTA SALIDA NI EL XML ===='
+            Write-Output "Estado factura: $($invoice.status); ambiente: PRUEBAS; fecha: $($info.fechaEmision)"
+            Write-Output "Emisor (razon social): $($tax.razonSocial)"
+            Write-Output "RUC emisor: $($tax.ruc)"
+            Write-Output "Direccion matriz: $($tax.dirMatriz)"
+            Write-Output "Direccion establecimiento: $($info.dirEstablecimiento)"
+            Write-Output "Numero comprobante: $($tax.estab)-$($tax.ptoEmi)-$($tax.secuencial)"
+            Write-Output "Obligado contabilidad: $($info.obligadoContabilidad)"
+            Write-Output "Perfil fiscal declarado: $($fiscal.fiscalProfile) (desde: $($fiscal.fiscalValidFrom); hasta: $($fiscal.fiscalValidTo))"
+            Write-Output "RUC proveedor software declarado: $($fiscal.providerRuc)"
+            Write-Output "Tipo comprador: $($info.tipoIdentificacionComprador); comprador: $($info.razonSocialComprador)"
+            Write-Output "Identificacion comprador: $($info.identificacionComprador)"
+            Write-Output "Direccion comprador: $($info.direccionComprador)"
+            Write-Output "Subtotal: $($info.totalSinImpuestos); descuento: $($info.totalDescuento); total: $($info.importeTotal) USD"
+            foreach ($detail in $lines) {
+                Write-Output "Detalle: $($detail.descripcion) | cantidad: $($detail.cantidad) | unitario: $($detail.precioUnitario) | subtotal: $($detail.precioTotalSinImpuesto)"
+                foreach ($impuesto in @($detail.SelectNodes('impuestos/impuesto'))) {
+                    Write-Output "  IVA: codigo=$($impuesto.codigo), porcentaje SRI=$($impuesto.codigoPorcentaje), tarifa=$($impuesto.tarifa), valor=$($impuesto.valor)"
+                }
+            }
+            foreach ($summaryTax in $taxes) {
+                Write-Output "Impuesto agregado: codigo=$($summaryTax.codigo), porcentaje SRI=$($summaryTax.codigoPorcentaje), base=$($summaryTax.baseImponible), valor=$($summaryTax.valor)"
+            }
+            foreach ($payment in @($xml.SelectNodes('/factura/infoFactura/pagos/pago'))) {
+                Write-Output "Pago: codigo SRI=$($payment.formaPago), total=$($payment.total)"
+            }
+            Write-Output 'Revise personalmente cada valor contra RUC, documento del comprador, regimen, servicio real y tarifas vigentes.'
+            Write-Output 'No se firmo, no se escribieron archivos y no se transmitio al SRI.'
+            return
+        }
         'Sign' {
             $result = Api POST "$path/sign" $null
             VerifySignedInvoice $path
