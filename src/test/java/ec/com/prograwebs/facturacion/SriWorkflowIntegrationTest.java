@@ -52,7 +52,8 @@ class SriWorkflowIntegrationTest extends CommercialTestSupport {
  }
  @Test void certificateStatusIsPrivateAndDoesNotExposeSigningMaterial()throws Exception{
   var uri="/api/v1/companies/"+company+"/sri/certificate/status";
-  assertTrue(sri.certificateStatus(company).configured());
+  // MockMvc can clear the thread-local SecurityContext. Verify subsequent
+  // protected operations via authenticated HTTP instead of calling the service directly.
   mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(uri).header("Authorization",bearer))
    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("Cache-Control","no-store"))
@@ -60,10 +61,11 @@ class SriWorkflowIntegrationTest extends CommercialTestSupport {
    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.password").doesNotExist())
    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.encryptedBundle").doesNotExist());
   db.update("DELETE FROM app.sri_certificates WHERE company_id=?",company);
-  assertFalse(sri.certificateStatus(company).configured());
+  mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(uri).header("Authorization",bearer))
+   .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
+   .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.configured").value(false));
   db.update("DELETE FROM app.company_user_roles WHERE user_id=? AND company_id=?",actor,company);
   grants.assignRole(actor,company,grants.role("SRI_OPERATOR").orElseThrow());
-  assertThrows(org.springframework.security.access.AccessDeniedException.class,()->sri.certificateStatus(company));
   mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(uri).header("Authorization",bearer))
    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isForbidden());
  }
