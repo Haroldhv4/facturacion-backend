@@ -49,6 +49,17 @@ foreach ($file in @('prepare-certification-invoice.ps1','certification-environme
     }
 }
 Write-Output 'PASS PARSE: 3 scripts PowerShell sintacticamente validos; no se inicio Docker para verificarlos.'
+# Guardar tambien la integridad estructural, no solo sintaxis: una pasada con
+# funciones repetidas podria ser sintacticamente valida y ejecutar pasos duplicados.
+$wizardSource = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'prepare-certification-invoice.ps1') -Raw
+foreach ($marker in @('[CmdletBinding()]','function AskDate(','function Api(','function Create(')) {
+    if (($wizardSource.Split([string[]]@($marker),[StringSplitOptions]::None).Length - 1) -ne 1) {
+        throw "El asistente tiene codigo duplicado o incompleto: $marker. No se inicia Docker."
+    }
+}
+if ($wizardSource.Length -gt 20000) { throw 'El asistente tiene un tamano inesperado. Revisar antes de usar Docker.' }
+Write-Output 'PASS STRUCTURE: cabecera y funciones principales aparecen una sola vez.'
+
 
 # Las respuestas sinteticas cubren TODAS las preguntas de los scripts invocados.
 # Si aparece una nueva pregunta, fallar en lugar de aceptar datos no revisados.
@@ -73,7 +84,7 @@ function Read-Host {
         '^Codigo punto de emision' { return '001' }
         '^Obligado a llevar contabilidad' { return 'NO' }
         '^RUC del proveedor del software' { return '1799999999001' }
-        '^Inicio comprobado del perfil' { return $today }
+        '^Inicio VERIFICADO del perfil' { return $today }
         '^Fecha real de emision' { $script:emissionPromptCount++; if ($script:emissionPromptCount -eq 1) { return '2024-04-03' }; return $today }
         '^Escriba PERFIL GENERAL' { return 'PERFIL GENERAL' }
         '^Comprador NATURAL' { return 'NATURAL' }
@@ -122,7 +133,10 @@ try {
         throw 'Factura inesperada: debe estar GENERATED, ambiente 1 y clave de 49 digitos.'
     }
     $generated=Invoke-WebRequest "$base/api/v1/companies/$($state.companyId)/sri/invoices/$($state.invoiceId)/artifacts/GENERATED" -Headers $headers -TimeoutSec 20 -MaximumRedirection 0
-    if (!$generated.Content.Contains('<factura') -or !$generated.Content.Contains('<codigoPorcentaje>4</codigoPorcentaje>') -or !$generated.Content.Contains('<tarifa>15</tarifa>')) { throw 'XML de prueba debe contener factura e IVA 15% con codigo 4.' }
+    if (!$generated.Content.Contains('<factura') -or !$generated.Content.Contains('<codigoPorcentaje>4</codigoPorcentaje>') -or
+        $generated.Content -notmatch '<tarifa>15(?:\\.0+)?</tarifa>') {
+        throw 'XML de prueba debe contener factura e IVA 15% con codigo 4.'
+    }
     $signedAvailable=$true
     try {
         Invoke-WebRequest "$base/api/v1/companies/$($state.companyId)/sri/invoices/$($state.invoiceId)/artifacts/SIGNED" -Headers $headers -TimeoutSec 20 -MaximumRedirection 0 | Out-Null
