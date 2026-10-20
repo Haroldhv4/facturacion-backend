@@ -23,7 +23,6 @@ if (!$fixtureFull.StartsWith($target,[StringComparison]::OrdinalIgnoreCase) -or
 
 $adminEmail='certification-fixture@example.test'
 $adminPassword='Fixture-'+[guid]::NewGuid().ToString('N')
-$today=Get-Date -Format 'yyyy-MM-dd'
 $script:emissionPromptCount=0
 $base='http://127.0.0.1:18881'
 $stage='startup'
@@ -84,8 +83,8 @@ function Read-Host {
         '^Codigo punto de emision' { return '001' }
         '^Obligado a llevar contabilidad' { return 'NO' }
         '^RUC del proveedor del software' { return '1799999999001' }
-        '^Inicio VERIFICADO del perfil' { return $today }
-        '^Fecha real de emision' { $script:emissionPromptCount++; if ($script:emissionPromptCount -eq 1) { return '2024-04-03' }; return $today }
+        '^Inicio VERIFICADO del perfil' { return (Get-Date -Format 'yyyy-MM-dd') }
+        '^Fecha real de emision' { $script:emissionPromptCount++; if ($script:emissionPromptCount -eq 1) { return '2024-04-03' }; return (Get-Date -Format 'yyyy-MM-dd') }
         '^Escriba PERFIL GENERAL' { return 'PERFIL GENERAL' }
         '^Comprador NATURAL' { return 'NATURAL' }
         '^Identificacion comprador' { return 'RUC' }
