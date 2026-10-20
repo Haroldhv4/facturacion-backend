@@ -410,6 +410,66 @@ en PowerShell 7 y prueba de firma con PKCS12 legítimo.
 Mantener las pruebas automatizadas ya aprobadas; no reconstruir el
 backend para ejecutar esta nueva acción cliente de solo lectura.
 
+## Hito real: firma local verificada con PKCS12 renovado (20-10-2026)
+
+Evidencia de ejecución local del propietario con el comprobante
+original del ambiente **1 / PRUEBAS**, sin trasladar datos
+identificativos personales al repositorio:
+
+- `CertificateStatus`: **CONFIGURADO**. El backend reutiliza el
+  paquete PKCS12 renovado y cifrado por empresa.
+- `sri-certification.ps1 -Action Review`: respondió
+  **GENERATED** y presentó en consola privada el XML original
+  emitido el 19-10-2026. En esta consulta no hubo escritura,
+  firma, recepción ni autorización.
+- `sri-certification.ps1 -Action Sign`: resultó
+  **SIGNED**, con salida **PASS** de `.NET` verificando
+  la firma y todas las referencias respecto de la huella pública
+  local fijada anteriormente. La evidencia se mantuvo en una
+  carpeta privada de preflight con checksum SHA-256.
+- `SRI_NETWORK_ENABLED` continúa sin habilitarse según
+  la ejecución documentada. **No hay envío a recepción SRI,
+  no existe estado RECIBIDA ni AUTORIZADO**.
+- La comprobación independiente no certifica confianza CA,
+  relación representante/RUC, habilitación del emisor en SRI,
+  período fiscal, correspondencia de direcciones ni veracidad
+  de la transacción.
+
+**Hallazgos que requieren revisión antes de cualquier Submit**:
+matriz y establecimiento solo indican ciudad; descripción de
+la línea comercial demasiado genérica; campo informativo de RUC
+de proveedor de software coincide con emisor y debe verificarse
+según el desarrollador real. También se debe confirmar el perfil,
+fecha de operación, tributo, tarifa, identificación del comprador
+y capacidad jurídica del firmante frente a datos externos
+confiables. La comprobación aritmética de subtotal e IVA no
+equivale a comprobación fiscal oficial. NO incluir datos
+personales en comentarios, logs ni reportes compartidos.
+
+**Hallazgo arquitectónico importante, confirmado en
+`SriService`/`SriRepository`:**
+`signLocked` solo firma estado `GENERATED`,
+`repo.signed` registra XML firmado y estado `SIGNED`,
+y la API no ofrece flujo controlado de corregir/desvincular
+o abandonar una factura previamente firmada. La clave,
+secuencial, XML y relación con la venta deben conservarse.
+No editar la BD/JSON/XML directamente ni reutilizar la
+misma clave o secuencial. De requerirse corrección antes
+de enviar, diseñar previamente un flujo auditable de
+cancelación/reconciliación en ambiente 1 y probarlo con
+datos sintéticos. No crear otra factura para esa venta
+como solución improvisada.
+
+**Siguiente aprobación humana exigida:** el propietario
+confirma privadamente que emisor, comprador, impuesto,
+direcciones, descripción, proveedor y representación
+son correctos o señala qué categorías de campos corregir
+sin divulgar RUC/cédula/XML. Solo entonces discutir la
+habilitación de red SRI de **pruebas** y primer Submit
+bajo confirmación explícita. La autorización de pruebas,
+de obtenerse, no produce comprobante fiscal válido
+en ambiente productivo.
+
 ## Criterios de aceptación pendientes
 
 1. Ejecución en Windows: `./mvnw.cmd -Dtest=SriWorkflowIntegrationTest test`. Nueva prueba comprueba que dos facturas reutilizan el mismo paquete cifrado, y nueva prueba GET valida 200/403 sin secretos.
