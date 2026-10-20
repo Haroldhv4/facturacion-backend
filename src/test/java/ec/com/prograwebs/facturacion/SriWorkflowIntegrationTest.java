@@ -69,6 +69,40 @@ class SriWorkflowIntegrationTest extends CommercialTestSupport {
   mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(uri).header("Authorization",bearer))
    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isForbidden());
  }
+ @Test void certificateUploadAcceptsMultipartTextPassword()throws Exception{
+  String route="/api/v1/companies/"+company+"/sri/certificate";
+  mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(route)
+       .file(new org.springframework.mock.web.MockMultipartFile(
+           "file","fixture.p12","application/x-pkcs12",new byte[]{5,6,7}))
+       .param("password","synthetic-only")
+       .with(request->{request.setMethod("PUT");return request;})
+       .header("Authorization",bearer))
+   .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isNoContent());
+  mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(route+"/status")
+       .header("Authorization",bearer))
+   .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
+   .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.configured").value(true));
+ }
+ @Test void certificateValidationErrorReturnsOnlyWhitelistedStage()throws Exception{
+  String route="/api/v1/companies/"+company+"/sri/certificate";
+  when(signer.sign(anyString(),any(byte[].class),any(char[].class))).thenThrow(
+      new ec.com.prograwebs.facturacion.sri.domain.CertificateValidationException(
+        ec.com.prograwebs.facturacion.sri.domain.CertificateValidationException.Phase.PKCS12_OPEN));
+  String response=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(route)
+       .file(new org.springframework.mock.web.MockMultipartFile(
+           "file","fixture.p12","application/x-pkcs12",new byte[]{5,6,7}))
+       .param("password","synthetic-only")
+       .with(request->{request.setMethod("PUT");return request;})
+       .header("Authorization",bearer))
+   .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isBadRequest())
+   .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+       .string("X-Sri-Certificate-Stage","PKCS12_OPEN"))
+   .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+       .string("Cache-Control","no-store")).andReturn().getResponse().getContentAsString();
+  assertFalse(response.contains("synthetic-only"));
+  assertFalse(response.contains("fixture.p12"));
+  assertFalse(response.contains("java.security"));
+ }
  @Test void invoiceOperatorCannotReplaceCompanyCertificateOrFiscalConfiguration()throws Exception{
   var invoice=sri.issue(company,issue());byte[] bundle=db.queryForObject("SELECT encrypted_bundle FROM app.sri_certificates WHERE company_id=?",byte[].class,company);
   db.update("DELETE FROM app.company_user_roles WHERE user_id=? AND company_id=?",actor,company);grants.assignRole(actor,company,grants.role("SRI_OPERATOR").orElseThrow());grants.assignBranch(actor,company,branch);
