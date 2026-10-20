@@ -602,6 +602,57 @@ la cuenta a través de la administración legítima sin alterar
 certificado, claves, usuarios ni secuencias.
 No crear ni transmitir otra factura.
 
+## Primer comprobante recibido por el SRI de pruebas: RECEIVED (20-10-2026)
+
+**Evidencia real de ejecución en Windows proporcionada por el propietario**:
+tras actualizar CLI, confirmar salud `UP` y comprobar las banderas
+del contenedor (red de certificación `true`, producción `false`,
+worker `false`), `InvoiceStatus` confirmó `SIGNED`, ambiente
+`1`, `0` intentos, `processing iniciado=False` y
+`autorización registrada=False`.
+
+El primer `Submit` de esta sesión se canceló **antes del POST**:
+el propietario introdujo solamente `EMITIR PRUEBAS` sin la clave
+completa. El mensaje seguro corroboró
+`single transmission preflight`; no hubo petición de recepción
+en ese intento.
+
+En la invocación siguiente, el propietario introdujo la
+confirmación local **completa y exacta** (sin copiar aquí la clave).
+La firma volvió a superar `verify-sri-signature.ps1`, el
+preflight del XML y perfil fiscal, y `Submit` devolvió
+**`Estado: RECEIVED`**. Es la primera respuesta positiva
+de recepción del ambiente SRI **1 / pruebas** para esta factura.
+El script de recepción consultó autorización antes de recepción,
+sin obtener todavía estado `AUTHORIZED`.
+El XML, firma, clave de acceso completa, nombres, RUC y cédula
+se conservan **solo en la instalación privada**, no en Git.
+
+**Límite de aceptación:** `RECEIVED` prueba respuesta de recepción,
+**no autorización tributaria**. Solo `AUTHORIZED` tras
+`Query` y validación de evidencia del SRI completa el recorrido.
+No repetir `Submit` bajo ningún motivo: la intención de
+procesamiento y la misma clave ya están registradas.
+
+**Siguiente operación, pendiente del propietario:** dejar pasar la
+espera `nextAttempt` (configuración predeterminada 60 s o el
+intervalo devuelto por la factura) y ejecutar **solo**
+`sri-certification.ps1 -Action Query -CompanyId ... -InvoiceId ...`.
+El código `queryOnly` llama exclusivamente a la consulta de
+autorización, **no vuelve a recibir XML**. Si la operación sigue
+`RECEIVED` o pasa a `RETRY_PENDING`, consultar el estado y
+respetar la siguiente espera; no volver a presentar comprobante.
+Si `AUTHORIZED`, ejecutar `Download` para conservar XML original,
+firmado, autorización, RIDE y hashes en carpeta local protegida.
+Tras finalizar, deshabilitar de nuevo la red SRI con
+`certification-environment.ps1 -Action Start` sin opción de red,
+preservando base, secretos y factura.
+
+**Observación operacional:** se imprimió la clave de acceso completa
+en la consola local durante la confirmación, pero no se documentará,
+almacenará en Git ni solicitará en chat. Compartir solo estados,
+número de intentos y códigos de mensaje SRI saneados.
+
 ## Criterios de aceptación pendientes
 
 1. Ejecución en Windows: `./mvnw.cmd -Dtest=SriWorkflowIntegrationTest test`. Nueva prueba comprueba que dos facturas reutilizan el mismo paquete cifrado, y nueva prueba GET valida 200/403 sin secretos.
