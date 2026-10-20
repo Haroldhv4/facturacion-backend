@@ -72,6 +72,9 @@ están sustituidas por la validación XSD, que solo comprueba estructura.
 ## Certificado legítimo y firma offline — intervención del propietario
 
 No proporcionar certificado ni contraseña a Codex. Mantener el archivo fuera del repositorio.
+Certificate y la modificación de configuración requieren `sri:configure` (administrador
+de la empresa desde V20). Un SRI_OPERATOR mantiene la operación de facturas en su sucursal,
+pero no puede reemplazar el certificado ni modificar el perfil fiscal.
 
 ```powershell
 $company = 'UUID-DE-LA-EMPRESA'

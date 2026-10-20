@@ -18,6 +18,7 @@ V1–V3 originales conservadas. Nuevas migraciones:
 | V17 | Actor/fecha de inicio SRI, número/fecha de autorización e índice de reintentos iniciados |
 | V18 | Índice empresarial del historial de intentos SRI por factura e identificador descendente |
 | V19 | Perfil fiscal explícito e intervalo declarado en configuración SRI; históricos sin perfil inferido |
+| V20 | Permiso sri:configure para administración fiscal/certificado, asignado solo a COMPANY_ADMIN |
 
 ```mermaid
 erDiagram

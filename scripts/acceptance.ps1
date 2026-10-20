@@ -67,6 +67,10 @@ try {
     ExpectStatus 404 Get "/api/v1/companies/$($other.id)/customers/$($customer.id)" $null $member.accessToken
     ExpectStatus 404 Get "/api/v1/companies/$($other.id)" $null $session.accessToken
     ExpectStatus 401 Get "/api/v1/companies/$($company.id)" $null $null
+    Request Put "/api/v1/companies/$($company.id)/members/$($user.id)/roles" @{roleCode='SRI_OPERATOR'} $session.accessToken | Out-Null
+    Request Put "/api/v1/companies/$($company.id)/members/$($user.id)/branches/$($branch.id)" $null $session.accessToken | Out-Null
+    $fiscal=Request Get "/api/v1/companies/$($company.id)/sri/branches/$($branch.id)/configuration" $null $member.accessToken
+    ExpectStatus 403 Put "/api/v1/companies/$($company.id)/sri/branches/$($branch.id)/configuration" $fiscal $member.accessToken
     Request Put "/api/v1/companies/$($company.id)/members/$($user.id)/roles" @{roleCode='COMPANY_ADMIN'} $session.accessToken | Out-Null
     Request Get "/api/v1/companies/$($company.id)" $null $member.accessToken | Out-Null
     $rotated=Request Post '/api/v1/auth/refresh' @{refreshToken=$member.refreshToken} $null

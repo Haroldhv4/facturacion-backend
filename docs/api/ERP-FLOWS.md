@@ -10,6 +10,9 @@ La configuración SRI requiere perfil fiscal y vigencia explícitos desde V19. L
 clientes que enviaban únicamente ambiente/punto/direcciones deben añadir los campos
 descritos en [perfil fiscal](../development/FISCAL-PROFILE-2026-10-19.md). No asignar
 valores predeterminados sin declaración del responsable de la empresa.
+Desde V20, editar configuración y reemplazar certificado requiere `sri:configure`;
+`sri:write` conserva las operaciones de facturas. Consultar permisos en el contexto
+autenticado, no deducirlos de conocer un UUID ni de administrar otra empresa.
 
 Ver [CATALOG-INVENTORY.md](CATALOG-INVENTORY.md). Configurar categorías, unidades,
 impuestos por vigencia y productos antes de documentos. No hay tarifas tributarias

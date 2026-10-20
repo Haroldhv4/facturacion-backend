@@ -54,3 +54,8 @@ inquilinos. La configuración vigente se bloquea durante la generación; los doc
 existentes mantienen el XML y los replays no vuelven a calcularlo. Es una validación
 adicional incompatible para PUT de configuración; el frontend debe recoger la declaración
 explícita. No incorpora soporte para perfiles adicionales ni fija tarifas tributarias.
+
+V20 separa sri:configure de sri:write. La administración del certificado y la declaración
+fiscal pertenecen inicialmente al administrador de la empresa; operar una sucursal no
+implica poder reemplazar la clave de toda la empresa. La autorización se comprueba en
+cada petición y empresa, conservando auditoría y sin modificar los paquetes cifrados.

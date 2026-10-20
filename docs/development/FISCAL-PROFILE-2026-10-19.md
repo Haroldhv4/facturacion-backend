@@ -36,6 +36,10 @@ legible mediante GET de la misma ruta, pero emitir una nueva factura devuelve 40
 GET acepta environment (predeterminado 1), requiere sri:read y alcance de sucursal.
 PUT conserva sri:write, autorización de sucursal y auditoría sri.configure.
 
+Actualización V20: PUT pasa a exigir sri:configure; sri:write se reserva a operar
+facturas. Se conserva autorización de sucursal y la auditoría. Ver
+[separación de administración](SRI-ADMINISTRATION-2026-10-19.md).
+
 V19 no rellena perfiles para registros existentes ni toca los XML. Una configuración
 tiene un intervalo actual; no es un catálogo completo de cambios históricos de régimen.
 La declaración de perfil es una restricción del adaptador del software, no un código

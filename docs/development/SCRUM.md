@@ -1,5 +1,12 @@
 # Scrum — estado vigente
 
+## Administración SRI verificada (F), 2026-10-19
+
+[Hallazgo A10, criterios y regresión](SRI-ADMINISTRATION-2026-10-19.md).
+V20 agrega sri:configure sin concederlo a operadores. 132 pruebas sin fallos/errores/
+omitidas, 85,34 % líneas y 66,37 % ramas; Docker/HTTP PASS y OpenAPI exportado.
+La revisión de dependencias detectó avisos y su remediación se verifica por separado.
+
 ## Perfil fiscal explícito verificado (C/E), 2026-10-19
 
 Declaración empresarial requerida para nuevas facturas, vigencia y preservación

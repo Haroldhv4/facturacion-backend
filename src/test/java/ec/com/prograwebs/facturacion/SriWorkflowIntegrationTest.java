@@ -37,6 +37,22 @@ class SriWorkflowIntegrationTest extends CommercialTestSupport {
   when(gateway.authorize(anyInt(),anyString())).thenReturn(new SriGateway.Reply("PENDING","<RespuestaAutorizacionComprobante><numeroComprobantes>0</numeroComprobantes></RespuestaAutorizacionComprobante>"));
  }
  Issue issue(){return new Issue(UUID.randomUUID(),sale,1,method);}
+ @Test void invoiceOperatorCannotReplaceCompanyCertificateOrFiscalConfiguration()throws Exception{
+  var invoice=sri.issue(company,issue());byte[] bundle=db.queryForObject("SELECT encrypted_bundle FROM app.sri_certificates WHERE company_id=?",byte[].class,company);
+  db.update("DELETE FROM app.company_user_roles WHERE user_id=? AND company_id=?",actor,company);grants.assignRole(actor,company,grants.role("SRI_OPERATOR").orElseThrow());grants.assignBranch(actor,company,branch);
+  assertFalse(grants.hasPermission(actor,company,"sri:configure"));assertEquals("SIGNED",sri.sign(company,invoice.id()).status());
+  assertThrows(org.springframework.security.access.AccessDeniedException.class,()->sri.configure(company,branch,new Config(1,"002","Quito","Quito",false,"1792146739001",FiscalProfile.GENERAL_NON_SPECIAL_NON_WITHHOLDING,LocalDate.now(),null)));
+  assertThrows(org.springframework.security.access.AccessDeniedException.class,()->sri.certificate(company,new byte[]{4},"synthetic".toCharArray()));
+  mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/v1/companies/"+company+"/sri/certificate").file(new org.springframework.mock.web.MockMultipartFile("file","synthetic.p12","application/octet-stream",new byte[]{4})).file(new org.springframework.mock.web.MockMultipartFile("password","","text/plain","synthetic".getBytes(java.nio.charset.StandardCharsets.UTF_8))).with(request->{request.setMethod("PUT");return request;}).header("Authorization",bearer)).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isForbidden());
+  assertArrayEquals(bundle,db.queryForObject("SELECT encrypted_bundle FROM app.sri_certificates WHERE company_id=?",byte[].class,company));
+  authenticate();assertEquals("001",sri.configuration(company,branch,1).emissionPoint());
+ }
+ @Test void administrationInAnotherCompanyDoesNotGrantCertificateAuthority(){
+  db.update("DELETE FROM app.company_user_roles WHERE user_id=? AND company_id=?",actor,company);grants.assignRole(actor,company,grants.role("SRI_OPERATOR").orElseThrow());
+  memberships.saveAndFlush(new ec.com.prograwebs.facturacion.security.domain.UserCompanyAssignment(actor,foreign));grants.assignAdministrator(actor,foreign);
+  assertTrue(grants.hasPermission(actor,foreign,"sri:configure"));assertFalse(grants.hasPermission(actor,company,"sri:configure"));
+  assertThrows(org.springframework.security.access.AccessDeniedException.class,()->sri.certificate(company,new byte[]{4},"synthetic".toCharArray()));
+ }
  @Test void issuerReadLocksConfigurationAgainstConcurrentChanges()throws Exception{
   var locked=new CountDownLatch(1);var release=new CountDownLatch(1);
   try(var pool=Executors.newSingleThreadExecutor()){
