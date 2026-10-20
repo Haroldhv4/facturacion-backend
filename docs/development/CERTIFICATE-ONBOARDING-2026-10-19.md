@@ -88,6 +88,17 @@ prueba), luego `PASS PARSE`, `PASS STRUCTURE`, `PASS WIZARD`,
 `PASS SRI OFFLINE` y `PASS ISOLATION` antes de avanzar con emisor
 real, PKCS12 legítimo o conexión SRI.
 
+## Evidencia posterior y corrección de fixture (19 de octubre de 2026)
+
+La ejecución del propietario con commit `ba903fe` demostró:
+- `SriWorkflowIntegrationTest`: **30 pruebas, 0 fallos, 0 errores y 0 omitidas; BUILD SUCCESS** con Java 25, PostgreSQL 18.6 y Flyway V1–V20.
+- La aceptación sintética: **PASS PARSE** y **PASS STRUCTURE**, seguido de inicialización correcta de Docker efímero. No llegó a `PASS WIZARD`.
+- El fixture de `Read-Host` devolvía la variable dinámica `$today`; al invocar el asistente con `&`, este define su propia variable `$today` como `DateTime`, que puede sombrear la cadena del fixture y ocasionar un fallo al ejecutar `.Trim()` en `AskDate`. La prueba generó la advertencia de fecha histórica esperada y posteriormente falló en preflight.
+- Se modificó el fixture para **devolver siempre una cadena ISO mediante `Get-Date -Format 'yyyy-MM-dd'`** al responder el perfil fiscal y el segundo intento de fecha de emisión. No se modificaron datos reales ni certificados.
+- La limpieza eliminó únicamente contenedores/red/volumen `facturacion-certification-test-011cb52a90d2`.
+
+**Pendiente:** repetir **solo** `pwsh -NoProfile -File .\\scripts\\acceptance-certification-wizard.ps1` y comprobar `PASS WIZARD`, `PASS SRI OFFLINE` y `PASS ISOLATION`. No volver a correr las 30 pruebas Java salvo nuevo cambio Java. El entorno de certificación persistente no fue tocado.
+
 ## Criterios de aceptación pendientes
 
 1. Ejecución en Windows: `./mvnw.cmd -Dtest=SriWorkflowIntegrationTest test`. Nueva prueba comprueba que dos facturas reutilizan el mismo paquete cifrado, y nueva prueba GET valida 200/403 sin secretos.
