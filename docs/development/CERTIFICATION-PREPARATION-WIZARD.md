@@ -1,6 +1,6 @@
 # Preparación guiada de una factura SRI — Windows
 
-**Estado:** propuesta sin ejecutar todavía en el Windows del propietario. No equivale a autorización oficial SRI.
+**Estado:** preflight y aceptación HTTP sintética ejecutados satisfactoriamente en Windows 11 el 2026-10-19, según la salida remitida por el propietario. El recorrido con datos reales, certificado legítimo y autorización oficial SRI **sigue pendiente**. No equivale a autorización tributaria.
 
 ## Qué hace
 
@@ -35,7 +35,7 @@ salud, presencia del almacén de claves y rutas principales de OpenAPI.
 
 Resultados esperados: PASS PREFLIGHT, PASS BARRERAS y PASS SECRETOS.
 No avanzar al asistente de escritura si falla esta lectura.
-Este preflight nuevo también está pendiente de ejecución real supervisada en Windows.
+**Evidencia real del propietario, 2026-10-19:** `PASS PREFLIGHT`, `PASS BARRERAS`, `PASS SECRETOS`. Comprobó la instalación persistente de certificación; no realizó cambios.
 
 ## Prueba integrada sin datos reales — obligatoria antes de preparar el emisor
 
@@ -56,8 +56,16 @@ La prueba elimina exclusivamente su proyecto y volumen efímeros, nunca
 facturacion-certification-local ni sus secretos. Si falla, no crear la factura real:
 conservar la salida saneada para diagnóstico y corregir el problema.
 
-No se ha ejecutado aún esta nueva aceptación en Windows; su presencia en el PR no
-equivale a una prueba superada.
+**Evidencia real del propietario, 2026-10-19 (rama feat/certification-local-wizard, commit d5f28b9):**
+- PASS PARSE: tres scripts sintácticamente válidos, antes de crear Docker.
+- PASS WIZARD: empresa, sucursal, servicio, venta confirmada, factura GENERATED y XML por HTTP real.
+- PASS SRI OFFLINE: ambiente 1, firma aún ausente y tres flags SRI desactivados.
+- PASS ISOLATION: proyecto `facturacion-certification-test-c209d6686607` y PostgreSQL aislados.
+- Docker Compose `down -v` eliminó contenedores, red y volumen **únicamente del proyecto efímero**.
+- Prueba sintética: subtotal 10,00 USD, tarifa fixture IVA 0 %, total 10,00 USD. **Ese porcentaje es solo un dato de prueba, no una recomendación tributaria ni la tarifa del emisor real.**
+- Identificadores del fixture perdieron validez al eliminarse su volumen. No reutilizarlos en la instalación persistente.
+
+La ejecución original de un commit anterior falló por un encabezado PowerShell duplicado; fue corregido antes de la ejecución PASS. Esta evidencia se fundamenta en la salida de PowerShell enviada por el propietario, **no** en una ejecución independiente realizada por GitHub Actions o por el asistente.
 
 ## Cómo se ejecuta
 
@@ -89,6 +97,6 @@ No ejecutar down -v ni borrar el archivo protegido secrets.clixml. La base de de
 
 ## Pruebas pendientes
 
-El asistente incorpora un modo aislado `-AcceptanceId`, restringido al proyecto de prueba aleatorio creado por el harness. **La aceptación integrada nueva todavía no se ha ejecutado en el equipo del usuario** y el flujo con datos reales sigue sin ejecutarse. Antes de fusionar, revisar su comportamiento y hacer una prueba supervisada con datos sintéticos en una instalación desechable. No asumir que una ejecución exitosa de GENERATED demuestra validez tributaria ni autorización oficial.
+El asistente incorpora un modo aislado `-AcceptanceId`, restringido al proyecto de prueba aleatorio creado por el harness. **La aceptación integrada sintética se ejecutó y pasó en Windows**, pero el flujo con datos reales y el certificado legítimo todavía no se ha ejecutado. Antes de fusionar, revisar riesgos e incorporar, cuando corresponda, pruebas de cancelación, reanudación y errores HTTP. No asumir que una ejecución exitosa de GENERATED demuestra validez tributaria ni autorización oficial.
 
 Riesgos pendientes: validación independiente de códigos/impuestos SRI, revisión humana de datos, fallo entre respuesta HTTP y guardado de ID, recuperación de altas incompletas. No se ha hecho ningún envío a servicios oficiales.
