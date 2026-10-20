@@ -1,6 +1,6 @@
 # Aceptación reproducible del ERP
 
-Resultados vigentes e incrementos: [Scrum](SCRUM.md); el
+Resultados vigentes: [informe 2026-10-19](ACCEPTANCE-REPORT-2026-10-19.md) y [Scrum](SCRUM.md); el
 [informe 2026-10-07](ACCEPTANCE-REPORT-2026-10-07.md) conserva la aceptación histórica.
 La aceptación local no equivale a autorización tributaria del SRI.
 
