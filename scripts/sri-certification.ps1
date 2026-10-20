@@ -1,7 +1,7 @@
 #requires -Version 7.0
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)][ValidateSet('Certificate','CertificateStatus','Review','Sign','Submit','Query','Download')][string]$Action,
+    [Parameter(Mandatory)][ValidateSet('Certificate','CertificateStatus','Review','InvoiceStatus','Sign','Submit','Query','Download')][string]$Action,
     [Parameter(Mandatory)][guid]$CompanyId,
     [guid]$InvoiceId,
     [uri]$BaseUri = 'http://localhost:18081'
@@ -111,6 +111,13 @@ try {
     $invoice = Api GET $path $null
     if ($invoice.environment -ne 1) { throw 'Only SRI certification environment 1 is permitted.' }
     switch ($Action) {
+        'InvoiceStatus' {
+            $stage = 'read-only invoice status'
+            $processing = Api GET "$path/processing" $null
+            Write-Output "Estado: $($invoice.status); ambiente: $($invoice.environment); intentos: $($invoice.attempts); procesamiento iniciado: $([bool]$processing.initiatedAt); autorizacion registrada: $([bool]$processing.authorizedAt)"
+            Write-Output 'Solo consulta local; no hubo envio ni solicitud SOAP al SRI.'
+            return
+        }
         'Review' {
             # Only GET operations. Keep the XML and personal tax fields in memory:
             # the user reviews them locally, never as chat or repository attachments.
@@ -162,7 +169,12 @@ try {
             Write-Output "Estado: $($result.status). Firma local; no se solicito recepcion."
         }
         'Submit' {
-            if ($invoice.status -notin @('SIGNED','RETRY_PENDING','RECEIVED')) { throw 'Sign offline first, or query an already authorized invoice.' }
+            $stage = 'single transmission preflight'
+            $processing = Api GET "$path/processing" $null
+            if ($invoice.status -ne 'SIGNED' -or [int]$invoice.attempts -ne 0 -or
+                $null -ne $processing.initiatedAt -or $null -ne $processing.initiatedBy) {
+                throw 'This invoice has already entered processing or is not ready for first transmission. Do not submit again; check InvoiceStatus, Query and the attempt history.'
+            }
             VerifySignedInvoice $path
             $raw = Invoke-WebRequest -Uri "$base/api/v1$path/artifacts/GENERATED" -Headers $headers -TimeoutSec 30 -MaximumRedirection 0
             $xml = ReadInvoiceXml $raw.Content
@@ -180,6 +192,15 @@ try {
             Write-Output 'Confirme previamente regimen soportado, tarifas por vigencia, habilitacion y representacion del firmante. Esta accion puede transmitir datos al SRI.'
             $confirmation = Read-Host "Escriba EMITIR PRUEBAS $($invoice.accessKey) para autorizar"
             if ($confirmation -cne "EMITIR PRUEBAS $($invoice.accessKey)") { throw 'Transmission cancelled: confirmation did not match.' }
+            # Recheck immediately before the only POST. A timeout after POST is
+            # ambiguous: NEVER rerun Submit; query status/authorization instead.
+            $latest = Api GET $path $null
+            $latestProcessing = Api GET "$path/processing" $null
+            if ($latest.status -ne 'SIGNED' -or [int]$latest.attempts -ne 0 -or
+                $null -ne $latestProcessing.initiatedAt -or $null -ne $latestProcessing.initiatedBy) {
+                throw 'Processing state changed during confirmation. No POST sent; inspect status.'
+            }
+            $stage = 'one-time SRI test submission'
             $result = Api POST "$path/process" $null
             Write-Output "Estado: $($result.status). RECIBIDA no equivale a AUTORIZADO. Use Query con el mismo InvoiceId."
         }
