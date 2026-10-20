@@ -83,8 +83,8 @@ function Read-Host {
         '^Direccion fiscal del comprador' { return 'Domicilio ficticio' }
         '^Descripcion precisa de servicio' { return 'Servicio de prueba automatizada' }
         '^Precio unitario SIN IVA' { return '10.00' }
-        '^Codigo oficial de porcentaje IVA vigente' { return '0' }
-        '^Porcentaje IVA vigente' { return '0' }
+        '^Codigo oficial de porcentaje IVA vigente' { return '4' }
+        '^Porcentaje IVA vigente' { return '15' }
         '^Inicio vigencia tasa IVA' { return '2000-01-01' }
         '^Codigo oficial SRI de forma de pago' { return '01' }
         '^Escriba PREPARAR LOCAL' { return 'PREPARAR LOCAL' }
@@ -116,13 +116,13 @@ try {
     $company=Invoke-RestMethod "$base/api/v1/companies/$($state.companyId)" -Headers $headers -TimeoutSec 20 -MaximumRedirection 0
     if ($company.legalName -ne 'Emisor tecnico sintetico') { throw 'La empresa no coincide.' }
     $sale=Invoke-RestMethod "$base/api/v1/companies/$($state.companyId)/documents/$($state.saleId)" -Headers $headers -TimeoutSec 20 -MaximumRedirection 0
-    if ($sale.status -ne 'CONFIRMED' -or [decimal]$sale.total -ne 10) { throw 'Venta incorrecta.' }
+    if ($sale.status -ne 'CONFIRMED' -or [decimal]$sale.total -ne 11.50) { throw 'Venta incorrecta.' }
     $invoice=Invoke-RestMethod "$base/api/v1/companies/$($state.companyId)/sri/invoices/$($state.invoiceId)" -Headers $headers -TimeoutSec 20 -MaximumRedirection 0
     if ($invoice.status -ne 'GENERATED' -or $invoice.environment -ne 1 -or $invoice.accessKey -notmatch '^[0-9]{49}$') {
         throw 'Factura inesperada: debe estar GENERATED, ambiente 1 y clave de 49 digitos.'
     }
     $generated=Invoke-WebRequest "$base/api/v1/companies/$($state.companyId)/sri/invoices/$($state.invoiceId)/artifacts/GENERATED" -Headers $headers -TimeoutSec 20 -MaximumRedirection 0
-    if (!$generated.Content.Contains('<factura')) { throw 'No se obtuvo XML de factura.' }
+    if (!$generated.Content.Contains('<factura') -or !$generated.Content.Contains('<codigoPorcentaje>4</codigoPorcentaje>') -or !$generated.Content.Contains('<tarifa>15</tarifa>')) { throw 'XML de prueba debe contener factura e IVA 15% con codigo 4.' }
     $signedAvailable=$true
     try {
         Invoke-WebRequest "$base/api/v1/companies/$($state.companyId)/sri/invoices/$($state.invoiceId)/artifacts/SIGNED" -Headers $headers -TimeoutSec 20 -MaximumRedirection 0 | Out-Null
@@ -136,7 +136,7 @@ try {
         $value=& docker exec "$project-backend-1" printenv $flag 2>$null
         if ($LASTEXITCODE -ne 0 -or ([string]$value).Trim() -cne 'false') { throw 'Un flag SRI dejo de estar apagado.' }
     }
-    Write-Output 'PASS WIZARD: HTTP real, fecha equivocada corregida sin reiniciar, empresa, sucursal, servicio, venta, factura GENERATED y XML.'
+    Write-Output 'PASS WIZARD: HTTP real, fecha anterior corregida, empresa, sucursal, IVA 15% codigo 4, venta, factura GENERATED y XML.'
     Write-Output 'PASS SRI OFFLINE: ambiente 1, no SIGNED ni proceso externo, 3 flags deshabilitados.'
     Write-Output 'PASS ISOLATION: proyecto Docker desechable con datos sinteticos, sin tocar certificacion del propietario.'
 } catch {
