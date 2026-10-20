@@ -37,6 +37,23 @@ class SriWorkflowIntegrationTest extends CommercialTestSupport {
   when(gateway.authorize(anyInt(),anyString())).thenReturn(new SriGateway.Reply("PENDING","<RespuestaAutorizacionComprobante><numeroComprobantes>0</numeroComprobantes></RespuestaAutorizacionComprobante>"));
  }
  Issue issue(){return new Issue(UUID.randomUUID(),sale,1,method);}
+ @Test void certificateStatusIsPrivateAndDoesNotExposeSigningMaterial()throws Exception{
+  var uri="/api/v1/companies/"+company+"/sri/certificate/status";
+  assertTrue(sri.certificateStatus(company).configured());
+  mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(uri).header("Authorization",bearer))
+   .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
+   .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("Cache-Control","no-store"))
+   .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.configured").value(true))
+   .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.password").doesNotExist())
+   .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.encryptedBundle").doesNotExist());
+  db.update("DELETE FROM app.sri_certificates WHERE company_id=?",company);
+  assertFalse(sri.certificateStatus(company).configured());
+  db.update("DELETE FROM app.company_user_roles WHERE user_id=? AND company_id=?",actor,company);
+  grants.assignRole(actor,company,grants.role("SRI_OPERATOR").orElseThrow());
+  assertThrows(org.springframework.security.access.AccessDeniedException.class,()->sri.certificateStatus(company));
+  mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(uri).header("Authorization",bearer))
+   .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isForbidden());
+ }
  @Test void invoiceOperatorCannotReplaceCompanyCertificateOrFiscalConfiguration()throws Exception{
   var invoice=sri.issue(company,issue());byte[] bundle=db.queryForObject("SELECT encrypted_bundle FROM app.sri_certificates WHERE company_id=?",byte[].class,company);
   db.update("DELETE FROM app.company_user_roles WHERE user_id=? AND company_id=?",actor,company);grants.assignRole(actor,company,grants.role("SRI_OPERATOR").orElseThrow());grants.assignBranch(actor,company,branch);
