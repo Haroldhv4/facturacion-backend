@@ -53,6 +53,41 @@ Para una primera prueba, usar la descripción del producto/servicio registrada y
 - No incluir certificados, claves, contraseñas, cuerpos multipart ni XML reales en logs, CI o Git.
 - No volver a firmar XML históricos tras reemplazar el certificado; preservar el XML firmado y huellas/evidencias históricas.
 
+## Regresión detectada y corregida (19 de octubre de 2026)
+
+La primera ejecución Windows de la revisión `96138e4` remitida por el propietario
+identificó dos errores **de la propuesta nueva**, no de autorización oficial SRI:
+
+- `SriWorkflowIntegrationTest`: 30 pruebas, 0 fallos de aserción, **1 error**
+  por `AuthenticationCredentialsNotFoundException` en la prueba nueva del
+  endpoint `certificate/status`. La prueba hacía una llamada de servicio
+  directa después de MockMvc, cuando el contexto de autenticación ya estaba
+  limpio. Se modificó para comprobar **por HTTP autenticado** los escenarios
+  `configured=true`, `configured=false` y acceso `403` con operador.
+- `prepare-certification-invoice.ps1`: el archivo publicado estaba duplicado
+  y mal formado (el analizador encontró `UnexpectedToken` en línea 81 y más
+  errores posteriores). Se restauró desde la revisión `d5f28b9` que había
+  superado la aceptación real, añadiendo cambios de fecha e IVA una sola vez.
+  Se añadieron aserciones estructurales al harness sintético además del parser.
+
+**No se ejecutó una nueva aceptación** tras esas correcciones, pendiente de
+repetir en Windows. La segunda ejecución anterior abortó antes de crear Docker;
+no existe factura real ni transmisión oficial asociada. No modificar secretos
+ni volúmenes persistentes para resolver estos errores.
+
+Comandos de comprobación local en la rama de PR:
+
+~~~powershell
+git pull --ff-only origin feat/certification-local-wizard
+.\mvnw.cmd -Dtest=SriWorkflowIntegrationTest test
+pwsh -NoProfile -File .\scripts\acceptance-certification-wizard.ps1
+~~~
+
+Exigir **30 Java sin errores ni fallos** (o mayor número si se añade otra
+prueba), luego `PASS PARSE`, `PASS STRUCTURE`, `PASS WIZARD`,
+`PASS SRI OFFLINE` y `PASS ISOLATION` antes de avanzar con emisor
+real, PKCS12 legítimo o conexión SRI.
+
 ## Criterios de aceptación pendientes
 
 1. Ejecución en Windows: `./mvnw.cmd -Dtest=SriWorkflowIntegrationTest test`. Nueva prueba comprueba que dos facturas reutilizan el mismo paquete cifrado, y nueva prueba GET valida 200/403 sin secretos.
