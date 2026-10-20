@@ -252,7 +252,16 @@ try {
             Write-Warning 'La subida al backend pudo haber terminado, pero no pudo guardarse la huella publica local. NO vuelva a cargar el certificado antes de consultar CertificateStatus.'
         }
     }
-    Write-Error 'Operacion detenida. No se firmo ni envio ningun comprobante por esta accion. No publique logs ni archivos privados.' -ErrorAction Continue
+    if ($stage -eq 'one-time SRI test submission') {
+        Write-Warning 'Resultado de transmision INDETERMINADO: el POST pudo alcanzar el backend o el SRI. NO repita Submit. Consulte InvoiceStatus y, segun el estado, Query.'
+    } elseif ($stage -eq 'single transmission preflight') {
+        Write-Warning 'La operacion fallo antes de enviar el POST de proceso al backend. No se solicito recepcion SRI.'
+    } elseif ($stage -eq 'backend login' -and $status -eq '401') {
+        Write-Warning 'El backend rechazo las credenciales. Compruebe email y contraseña localmente antes de intentar iniciar sesion una sola vez. No comparta contraseñas ni pruebe varias combinaciones.'
+    } elseif ($Action -eq 'Sign' -and $stage -ne 'backend login') {
+        Write-Warning 'La firma pudo persistirse incluso si la verificacion local posterior fallo. Consulte InvoiceStatus y compruebe la evidencia, sin crear otra factura.'
+    }
+    Write-Error 'Operacion detenida. Verifique el estado actual antes de cualquier nueva accion. No publique logs ni archivos privados.' -ErrorAction Continue
     exit 1
 } finally {
     if ($session) { try { Api POST '/auth/logout' $null | Out-Null } catch { } }
