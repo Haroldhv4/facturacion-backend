@@ -17,6 +17,7 @@ $headers = @{}
 $loginPassword = $null
 $certificatePassword = $null
 $session = $null
+$stage = 'init'
 $pinDirectory=Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Facturacion/Certification/PublicPins'
 $pinPath=Join-Path $pinDirectory "$CompanyId.sha256"
 function Api([string]$Method,[string]$Path,$Body) {
@@ -44,12 +45,14 @@ function VerifySignedInvoice([string]$Path) {
     Write-Output "Preflight offline conservado en $folder. No se transmitio al SRI."
 }
 try {
+    $stage = 'backend login'
     $email = Read-Host 'Email backend de certificacion'
     $loginPassword = Read-Host 'Password backend (no se guarda)' -AsSecureString
     $session = Api POST '/auth/login' @{email=$email;password=[System.Net.NetworkCredential]::new('', $loginPassword).Password}
     $headers.Authorization = "Bearer $($session.accessToken)"
     $scope = "/companies/$CompanyId/sri"
     if ($Action -eq 'CertificateStatus') {
+        $stage = 'certificate status'
         $installed = Api GET "$scope/certificate/status" $null
         if ($installed.configured) {
             Write-Output 'Certificado: CONFIGURADO. Se reutilizara para firmar facturas nuevas de esta empresa, sin solicitar de nuevo la clave.'
@@ -59,6 +62,7 @@ try {
         return
     }
     if ($Action -eq 'Certificate') {
+        $stage = 'certificate status'
         $existing = Api GET "$scope/certificate/status" $null
         if ($existing.configured) {
             Write-Output 'Esta empresa ya tiene un certificado cargado y cifrado. La sustitucion requiere confirmacion.'
@@ -68,11 +72,14 @@ try {
                 return
             }
         }
+        $stage = 'certificate file selection'
         $certificatePath = Read-Host 'Ruta local del PKCS12 (fuera del repositorio)'
         $file = Get-Item -LiteralPath $certificatePath
         $repo = [System.IO.Path]::GetFullPath((Split-Path $PSScriptRoot -Parent)) + [System.IO.Path]::DirectorySeparatorChar
+        if ($file.PSIsContainer) { throw 'The path must refer to a PKCS12 file, not a directory.' }
         if ($file.FullName.StartsWith($repo,[StringComparison]::OrdinalIgnoreCase)) { throw 'Move the certificate outside the repository before continuing.' }
         if ($file.Extension -notin @('.p12','.pfx') -or $file.Length -gt 1000000) { throw 'Invalid PKCS12 file.' }
+        $stage = 'local PKCS12 import'
         $certificatePassword = Read-Host 'Password PKCS12 (entrada segura)' -AsSecureString
         $localCertificate=[Security.Cryptography.X509Certificates.X509Certificate2]::new(
             [IO.File]::ReadAllBytes($file.FullName),
@@ -80,12 +87,15 @@ try {
             [Security.Cryptography.X509Certificates.X509KeyStorageFlags]::EphemeralKeySet)
         try { $publicFingerprint=$localCertificate.GetCertHashString([Security.Cryptography.HashAlgorithmName]::SHA256) }
         finally { $localCertificate.Dispose() }
+        $stage = 'backend certificate upload'
         # Multipart exists only in process memory; never echo the request or write it to a file.
         Invoke-RestMethod -Method Put -Uri "$base/api/v1$scope/certificate" -Headers $headers -TimeoutSec 75 -MaximumRedirection 0 -Form @{
             file=$file; password=[System.Net.NetworkCredential]::new('', $certificatePassword).Password
         } | Out-Null
+        $stage = 'local public fingerprint storage'
         New-Item -ItemType Directory -Path $pinDirectory -Force | Out-Null
         $publicFingerprint | Set-Content -LiteralPath $pinPath
+        $stage = 'completed'
         Write-Output 'Certificado validado tecnicamente y almacenado cifrado. No se transmitio al SRI.'
         Write-Output "Huella publica SHA256 para verificar el XML offline: $publicFingerprint"
         return
@@ -143,8 +153,24 @@ try {
         }
     }
 } catch {
-    # PowerShell HTTP exceptions can include submitted bodies. Emit no raw exception.
-    Write-Error 'Operacion no completada. No repita la emision con otra clave. Revise estado por Query y diagnosticos saneados del backend.' -ErrorAction Continue
+    # Do not print raw exception messages, URLs, HTTP bodies or certificate data.
+    # Some HTTP exceptions include private request/response fields.
+    $type = $_.Exception.GetType().Name
+    $status = 'N/A'
+    if ($null -ne $_.Exception.Response) {
+        try { $status = [string][int]$_.Exception.Response.StatusCode } catch { }
+    }
+    Write-Warning "Fallo en etapa: $stage; tipo: $type; HTTP: $status."
+    if ($Action -eq 'Certificate') {
+        if ($stage -eq 'local PKCS12 import') {
+            Write-Warning 'El archivo no pudo abrirse localmente o no permitio leer su certificado. Compruebe su clave, vigencia y formato SIN compartirlos.'
+        } elseif ($stage -eq 'backend certificate upload') {
+            Write-Warning 'La lectura local termino; el backend rechazo o no confirmo la importacion. Consulte CertificateStatus antes de otro intento.'
+        } elseif ($stage -eq 'local public fingerprint storage') {
+            Write-Warning 'La subida al backend pudo haber terminado, pero no pudo guardarse la huella publica local. NO vuelva a cargar el certificado antes de consultar CertificateStatus.'
+        }
+    }
+    Write-Error 'Operacion detenida. No se firmo ni envio ningun comprobante por esta accion. No publique logs ni archivos privados.' -ErrorAction Continue
     exit 1
 } finally {
     if ($session) { try { Api POST '/auth/logout' $null | Out-Null } catch { } }
