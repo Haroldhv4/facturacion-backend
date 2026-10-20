@@ -499,6 +499,63 @@ mantener la red SRI deshabilitada y no ejecutar acciones de
 recepción. Cualquier respuesta de SRI pertenece a homologación y
 no a validez tributaria en producción.
 
+## Autorización expresa para primera transmisión al ambiente de pruebas (20-10-2026)
+
+El propietario **autorizó explícitamente** habilitar conexión al
+ambiente de pruebas del SRI y realizar una sola transmisión
+supervisada de la factura existente, previamente `SIGNED`.
+No autorizó producción, reemisiones, envíos repetidos ni activar
+el worker automático. La aprobación del contenido fiscal se obtuvo
+en un mensaje distinto a la autorización de transmisión.
+
+**Verificación previa en código:** `certification-environment.ps1
+-Action Start -EnableCertificationNetwork` conserva el proyecto
+`facturacion-certification-local` y su volumen, establece
+`SRI_NETWORK_ENABLED=true`, `SRI_PRODUCTION_ENABLED=false`,
+`SRI_WORKER_ENABLED=false`; `SoapSriGateway` rechaza los
+ambientes distintos de 1 y envía exclusivamente a `celcer.sri.gob.ec`.
+
+**Endurecimiento del CLI para una sola presentación**:
+`-Action InvoiceStatus` consulta estado, ambiente, número de
+intentos, inicio del proceso y autorización SIN imprimir RUC,
+identidad del comprador, XML, clave de acceso ni contraseñas.
+`-Action Submit` ahora exige `SIGNED`, `attempts=0`,
+`processing.initiatedAt=null` y `initiatedBy=null`, y vuelve
+a consultar estas condiciones después de la confirmación manual y
+justo antes de enviar el único POST. Si hubo un envío previo,
+una respuesta ambigua, o el estado cambió, el CLI se niega a
+transmitir y dirige a `InvoiceStatus` / `Query`. Nunca se deben
+repetir el primer `Submit` ni la confirmación de clave ante
+timeout, `RETRY_PENDING` o `RECEIVED`. El backend mantiene la
+intención persistente de procesamiento para tolerar interrupciones.
+
+**Procedimiento supervisado, pendiente de ejecución local:**
+
+1. Actualizar la rama y ejecutar `InvoiceStatus`; exigir
+   `SIGNED`, ambiente 1, 0 intentos, sin inicio de proceso.
+2. Iniciar el entorno persistente con
+   `-Action Start -EnableCertificationNetwork`; comprobar con
+   `docker exec ... printenv` solo las tres variables SRI permitidas
+   `true/false/false`, y `/actuator/health=UP`.
+3. Consultar nuevamente `InvoiceStatus`. Si cambió, detenerse.
+4. Una única invocación `Submit`, revisar la clave completa
+   **solo localmente** e introducir `EMITIR PRUEBAS <clave>` en
+   PowerShell. No copiar ni enviar clave/RUC/XML a Git/chat.
+5. Compartir únicamente el estado saneado.
+   `RECIBIDA` NO es `AUTHORIZED`; tras la espera de
+   `nextAttempt`, usar exclusivamente `Query` para averiguar
+   autorización; no repetir `Submit` en errores de red. Solo
+   `AUTHORIZED` permite obtener evidencias `Download`.
+6. Tras terminar las consultas, ejecutar
+   `certification-environment.ps1 -Action Start` sin el switch
+   de red para volver a bloquear acceso oficial, manteniendo el
+   volumen. No ejecutar `down -v` ni recrear compañías/facturas.
+
+**Validación pendiente:** scripts de PowerShell modificados aún no
+ejecutados en Windows con la factura real; la interacción con
+servicios externos no puede comprobarse desde GitHub ni se debe
+inventar resultado SRI.
+
 ## Criterios de aceptación pendientes
 
 1. Ejecución en Windows: `./mvnw.cmd -Dtest=SriWorkflowIntegrationTest test`. Nueva prueba comprueba que dos facturas reutilizan el mismo paquete cifrado, y nueva prueba GET valida 200/403 sin secretos.
