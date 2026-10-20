@@ -653,6 +653,62 @@ en la consola local durante la confirmación, pero no se documentará,
 almacenará en Git ni solicitará en chat. Compartir solo estados,
 número de intentos y códigos de mensaje SRI saneados.
 
+## Hito de homologación: primera factura AUTORIZADA por SRI pruebas (20-10-2026)
+
+**Evidencia directa comunicada por el propietario en Windows (ambiente 1,
+SRI de pruebas, no producción):**
+
+- La misma factura, previamente `SIGNED` y verificada con `.NET`, se
+  presentó una sola vez a recepción y obtuvo estado `RECEIVED`.
+- La primera consulta previa de autorización registrada fue
+  `AUTHORIZATION / PENDING` (20-10-2026 a las 06:14:28, según reloj
+  del servidor).
+- El segundo registro fue `RECEPTION / RECIBIDA` (06:14:28).
+- Después de esperar, se ejecutó **solo** `-Action Query`: el
+  resultado fue `Estado: AUTHORIZED`, con tercer registro
+  `AUTHORIZATION / AUTORIZADO` (06:17:23).
+- La respuesta de autorización es XML legible según la API. La
+  verificación del backend `AuthorizationValidator` se ejecuta antes
+  de cambiar el estado a `AUTHORIZED`. No se publicó el XML,
+  el certificado privado, su contraseña, la clave de acceso ni datos
+  identificativos de las personas.
+- Esta es una **autorización del SRI en ambiente de homologación /
+  pruebas**, sin valor de comprobante tributario productivo.
+
+**Resultado del recorrido completo probado:** XML factura 2.1.0
+generado → carga cifrada del PKCS12 vigente → firma XAdES local →
+comprobación de referencias y huella SHA-256 fuera del backend →
+envío supervisado al servicio de recepción de **pruebas** →
+`RECIBIDA` → consulta de autorización sin retransmisión →
+`AUTORIZADO` / `AUTHORIZED` y evidencia de autorización almacenada.
+
+**Próxima acción operacional necesaria en Windows:**
+
+1. Ejecutar **una vez** `sri-certification.ps1 -Action Download` para
+   preservar localmente `GENERATED.xml`, `SIGNED.xml`,
+   `AUTHORIZATION.xml`, `ride.html`, `ride.pdf` y
+   `sha256.json` (manifest de hashes). Son datos privados: no
+   agregarlos a Git ni copiarlos a chats; proteger respaldo.
+2. Deshabilitar la red externa sin perder datos con
+   `certification-environment.ps1 -Action Start` **sin**
+   `-EnableCertificationNetwork`. Esto recrea el backend sobre el
+   mismo proyecto/volumen y configura `SRI_NETWORK_ENABLED=false`,
+   `SRI_PRODUCTION_ENABLED=false`,
+   `SRI_WORKER_ENABLED=false`. No ejecutar `down -v`.
+3. Verificar `/actuator/health=UP`, banderas protegidas y
+   `-Action InvoiceStatus` (esperado `AUTHORIZED`, ambiente 1,
+   autorización registrada). Evitar impresión de claves o XML.
+4. Registrar en criterios de aceptación técnicos la prueba de
+   integración oficial, **sin** declarar aptitud para producción.
+   Antes de producción quedan pendientes permisos y habilitación
+   formal del SRI, cumplimiento fiscal de otros perfiles, seguridad
+   operativa, monitoreo, recuperación, respaldo y aceptación
+   integral de frontend/backend.
+
+**Prohibido:** repetir `Submit`, generar una segunda factura para
+esta venta, cambiar secuencial, activar red productiva o afirmar
+que la prueba implica emisión válida para fines tributarios.
+
 ## Criterios de aceptación pendientes
 
 1. Ejecución en Windows: `./mvnw.cmd -Dtest=SriWorkflowIntegrationTest test`. Nueva prueba comprueba que dos facturas reutilizan el mismo paquete cifrado, y nueva prueba GET valida 200/403 sin secretos.
