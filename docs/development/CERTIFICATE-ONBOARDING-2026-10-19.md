@@ -195,6 +195,42 @@ y después ejecutar `Submit` con confirmación explícita de clave, una
 vez que valide firma y datos. No se ha recibido respuesta de recepción
 ni autorización oficial.
 
+## Incidencia real de importación PKCS12 (19-10-2026)
+
+En la instalación persistente, la factura `GENERATED` permanece intacta.
+`CertificateStatus` confirmó inicialmente `PENDIENTE`. El propietario
+movió el PKCS12 desde `src` a una carpeta privada de
+`%LOCALAPPDATA%/Facturacion/Certification/PrivateCertificates/`, tras
+comprobar que no estaba registrado por Git (`git ls-files`).
+La primera carga con ruta de directorio falló correctamente.
+La segunda carga con ruta completa del archivo y contraseña oculta
+también falló, **sin que el script anterior identificara la etapa exacta**.
+No asumir que la contraseña es incorrecta, que el archivo está vencido
+ni que el backend almacenó el certificado; todas son hipótesis pendientes.
+
+Se mejoró la clasificación segura de errores de `sri-certification.ps1`,
+distinguendo **archivo local**, **apertura PKCS12 por .NET**,
+**subida HTTP al backend** y **guardado de huella pública local**, con
+solo nombre genérico del tipo de excepción y código HTTP. No se
+imprimen cuerpos HTTP, claves privadas, contraseñas, valores RUC ni
+detalles internos del certificado. Se rechaza explícitamente la ruta
+de un directorio.
+
+**Diagnóstico mínimo sin repetir efectos:** ejecutar
+`-Action CertificateStatus` sobre el CompanyId original. Si aparece
+`CONFIGURADO`, no repetir el envío PKCS12; comprobar/recuperar la huella
+local de manera segura antes de firma. Solo cuando resulte `PENDIENTE`,
+actualizar script y probar **una vez** `-Action Certificate` con la misma
+ruta privada y contraseña local; compartir únicamente etapa, tipo
+y código HTTP saneados. Mantener `SRI_NETWORK_ENABLED=false`.
+No generar otra factura, no firmar y no habilitar conexión oficial
+hasta verificar datos fiscales del XML original y la firma local.
+
+**Pendiente de validación Windows:** nueva salida de diagnóstico seguro;
+no declarar carga de certificado aprobada hasta obtener `CONFIGURADO`
+y verificación independiente. Las 30 pruebas Java y 5 comprobaciones
+del asistente ya aprobadas no se repiten por este cambio PowerShell.
+
 ## Criterios de aceptación pendientes
 
 1. Ejecución en Windows: `./mvnw.cmd -Dtest=SriWorkflowIntegrationTest test`. Nueva prueba comprueba que dos facturas reutilizan el mismo paquete cifrado, y nueva prueba GET valida 200/403 sin secretos.
