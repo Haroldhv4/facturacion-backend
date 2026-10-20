@@ -134,7 +134,7 @@ try {
     }
     $generated=Invoke-WebRequest "$base/api/v1/companies/$($state.companyId)/sri/invoices/$($state.invoiceId)/artifacts/GENERATED" -Headers $headers -TimeoutSec 20 -MaximumRedirection 0
     if (!$generated.Content.Contains('<factura') -or !$generated.Content.Contains('<codigoPorcentaje>4</codigoPorcentaje>') -or
-        $generated.Content -notmatch '<tarifa>15(?:\\.0+)?</tarifa>') {
+        $generated.Content -notmatch '<tarifa>15([.]0+)?</tarifa>') {
         throw 'XML de prueba debe contener factura e IVA 15% con codigo 4.'
     }
     $signedAvailable=$true
