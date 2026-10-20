@@ -1,0 +1,8 @@
+{
+  "checkedAt": "2026-10-19T20:02:21.8705873+00:00",
+  "source": "OSV",
+  "status": "NO_KNOWN_FINDINGS",
+  "packageCount": 112,
+  "findings": [],
+  "limitations": "Runtime Maven coordinates only; excludes JDK, OS images, build/test tooling, exploitability and unpublished vulnerabilities."
+}
