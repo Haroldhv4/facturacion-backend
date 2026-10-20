@@ -24,6 +24,7 @@ if (!$fixtureFull.StartsWith($target,[StringComparison]::OrdinalIgnoreCase) -or
 $adminEmail='certification-fixture@example.test'
 $adminPassword='Fixture-'+[guid]::NewGuid().ToString('N')
 $today=Get-Date -Format 'yyyy-MM-dd'
+$script:emissionPromptCount=0
 $base='http://127.0.0.1:18881'
 $stage='startup'
 $sriFlags=@('SRI_NETWORK_ENABLED','SRI_PRODUCTION_ENABLED','SRI_WORKER_ENABLED')
@@ -72,8 +73,8 @@ function Read-Host {
         '^Codigo punto de emision' { return '001' }
         '^Obligado a llevar contabilidad' { return 'NO' }
         '^RUC del proveedor del software' { return '1799999999001' }
-        '^Inicio comprobado del perfil' { return '2000-01-01' }
-        '^Fecha real de emision' { return $today }
+        '^Inicio comprobado del perfil' { return $today }
+        '^Fecha real de emision' { $script:emissionPromptCount++; if ($script:emissionPromptCount -eq 1) { return '2024-04-03' }; return $today }
         '^Escriba PERFIL GENERAL' { return 'PERFIL GENERAL' }
         '^Comprador NATURAL' { return 'NATURAL' }
         '^Identificacion comprador' { return 'RUC' }
@@ -106,6 +107,7 @@ try {
     if ($state.status -ne 'PREPARED' -or !$state.companyId -or !$state.invoiceId -or !$state.saleId) {
         throw 'El asistente no terminó en PREPARED con identificadores.'
     }
+    if ($script:emissionPromptCount -ne 2) { throw 'Fecha anterior a vigencia no fue repreguntada: regresion de validacion.' }
     $stage='API assertions'
     $body=@{email=$adminEmail;password=$adminPassword}|ConvertTo-Json -Compress
     $login=Invoke-RestMethod "$base/api/v1/auth/login" -Method POST -ContentType 'application/json' -Body $body -TimeoutSec 20 -MaximumRedirection 0
@@ -134,7 +136,7 @@ try {
         $value=& docker exec "$project-backend-1" printenv $flag 2>$null
         if ($LASTEXITCODE -ne 0 -or ([string]$value).Trim() -cne 'false') { throw 'Un flag SRI dejo de estar apagado.' }
     }
-    Write-Output 'PASS WIZARD: HTTP real, empresa, sucursal, servicio, venta confirmada, factura GENERATED y XML.'
+    Write-Output 'PASS WIZARD: HTTP real, fecha equivocada corregida sin reiniciar, empresa, sucursal, servicio, venta, factura GENERATED y XML.'
     Write-Output 'PASS SRI OFFLINE: ambiente 1, no SIGNED ni proceso externo, 3 flags deshabilitados.'
     Write-Output 'PASS ISOLATION: proyecto Docker desechable con datos sinteticos, sin tocar certificacion del propietario.'
 } catch {
