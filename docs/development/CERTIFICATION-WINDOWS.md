@@ -10,6 +10,7 @@ Los scripts no habilitan producción. El worker queda apagado para controlar cad
 .\mvnw.cmd clean test verify
 if ($LASTEXITCODE -ne 0) { throw 'Java suite failed' }
 pwsh -File .\scripts\acceptance.ps1
+pwsh -NoProfile -File .\scripts\acceptance-certification-environment.ps1
 ```
 
 La suite incluye PostgreSQL 18.6, migraciones, aislamiento, stock/pagos concurrentes,
@@ -31,7 +32,10 @@ ocupados, resolver el conflicto sin detener instalaciones ajenas. El primer inic
 email y contraseña de administrador. Genera una clave AES de 32 bytes estable y guarda
 secretos cifrados mediante DPAPI del usuario Windows en
 `%LOCALAPPDATA%/Facturacion/Certification/secrets.clixml`, fuera del repositorio.
-No imprime valores. Retira bootstrap después del primer health correcto.
+No imprime valores. Retira bootstrap después de health y confirmación del usuario
+persistido; también recupera una interrupción entre ese commit y el registro local.
+El [ensayo automatizado Windows](WINDOWS-LIFECYCLE-2026-10-19.md) verifica DPAPI,
+persistencia y recuperación con datos sintéticos y un proyecto desechable distinto.
 
 DPAPI protege frente a otros usuarios; no frente a un proceso malicioso del mismo usuario.
 Docker recibe secretos en variables de proceso: administradores de Docker pueden verlas.

@@ -1,5 +1,17 @@
 # Scrum — estado vigente
 
+## Dependencias y ciclo de vida Windows verificados (E/F), 2026-10-19
+
+[Auditoría de dependencias](../security/DEPENDENCIES-2026-10-19.md): parches Jackson
+y Tomcat, 112 paquetes runtime sin avisos conocidos en la consulta posterior.
+132 pruebas Java, 0 fallos/errores/omitidas; 85,34 % líneas, 66,37 % ramas.
+Docker/HTTP, cuatro casos .NET y smoke de 40 solicitudes: PASS.
+[Historia E/F, A11–A12 y retrospectiva](WINDOWS-LIFECYCLE-2026-10-19.md): ciclo de
+vida Windows/DPAPI real PASS; datos y clave preservados tras reinicio interrumpido.
+Sprint A cerrado localmente. B sigue parcial por devoluciones/compensaciones;
+C/D/E pendientes de validación oficial; F conserva pendientes operativos documentados.
+No se equiparan estos incrementos a cierre total del ERP o habilitación productiva.
+
 ## Administración SRI verificada (F), 2026-10-19
 
 [Hallazgo A10, criterios y regresión](SRI-ADMINISTRATION-2026-10-19.md).
