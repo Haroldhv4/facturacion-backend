@@ -160,7 +160,16 @@ try {
     if ($null -ne $_.Exception.Response) {
         try { $status = [string][int]$_.Exception.Response.StatusCode } catch { }
     }
-    Write-Warning "Fallo en etapa: $stage; tipo: $type; HTTP: $status."
+    $certificateStage = 'N/A'
+    if ($null -ne $_.Exception.Response) {
+        try {
+            $candidate = @($_.Exception.Response.Headers.GetValues('X-Sri-Certificate-Stage'))[0]
+            $allowedStages = @('PKCS12_OPEN','SIGNING_KEY','CERTIFICATE_VALIDITY',
+                'CERTIFICATE_CHAIN','KEY_ALGORITHM','XML_SIGNATURE','SIGNATURE_SELF_CHECK')
+            if ($candidate -cin $allowedStages) { $certificateStage = $candidate }
+        } catch { }
+    }
+    Write-Warning "Fallo en etapa: $stage; tipo: $type; HTTP: $status; validacion PKCS12: $certificateStage."
     if ($Action -eq 'Certificate') {
         if ($stage -eq 'local PKCS12 import') {
             Write-Warning 'El archivo no pudo abrirse localmente o no permitio leer su certificado. Compruebe su clave, vigencia y formato SIN compartirlos.'
