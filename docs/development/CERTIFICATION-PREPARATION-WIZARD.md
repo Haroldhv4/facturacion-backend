@@ -20,6 +20,23 @@ Comprobar independientemente en fuentes oficiales: RUC y estado del emisor, perf
 
 El asistente solicita todos esos valores **localmente**; no los almacena en el repositorio. La cifra del total mostrada antes del envío local es estimada; el backend vuelve a calcular el documento.
 
+## Preflight solo lectura — primer paso recomendado
+
+Antes de capturar datos fiscales o crear registros, ejecutar:
+
+~~~powershell
+pwsh -NoProfile -File .\scripts\preflight-certification-local.ps1
+~~~
+
+El preflight no inicia ni detiene contenedores, no necesita login y no lee ni imprime secretos.
+Comprueba Docker Linux, aislamiento, puerto loopback, los tres flags SRI apagados,
+salud, presencia del almacén de claves y rutas principales de OpenAPI.
+**No crea empresa ni factura, no importa .p12, no firma y no envía al SRI.**
+
+Resultados esperados: PASS PREFLIGHT, PASS BARRERAS y PASS SECRETOS.
+No avanzar al asistente de escritura si falla esta lectura.
+Este preflight nuevo también está pendiente de ejecución real supervisada en Windows.
+
 ## Cómo se ejecuta
 
 Desde la raíz de facturacion-backend, con PowerShell 7 y Docker Desktop Linux iniciados:
