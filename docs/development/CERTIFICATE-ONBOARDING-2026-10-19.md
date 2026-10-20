@@ -358,6 +358,58 @@ los datos fiscales pendientes del XML `GENERATED` antes de `Sign`
 y cualquier `Submit`. No generar otra factura sin conciliar el
 comprobante ya creado, ni desbloquear SRI por esta actividad.
 
+## PKCS12 renovado cargado correctamente y revisión antes de firmar (20-10-2026)
+
+**Evidencia proporcionada por el propietario**, en el backend persistente
+de certificación: tras sustituir el PKCS12 vencido por el actualizado
+(en ubicación privada fuera del repositorio), el comando
+`sri-certification.ps1 -Action Certificate` respondió:
+`Certificado validado tecnicamente y almacenado cifrado. No se transmitio al SRI.`
+También se generó y almacenó localmente una huella pública SHA-256
+para la verificación independiente. No se copiaron al repositorio
+contraseña, PKCS12, huella ni datos de identidad fiscal.
+
+El siguiente control es ejecutar `-Action CertificateStatus` y obtener
+`CONFIGURADO`. La aceptación técnica de la carga **no sustituye** la
+validación humana de titularidad/representación autorizada del firmante.
+
+### Revisión fiscal privada, sin firma y sin SRI
+
+Se añadió `sri-certification.ps1 -Action Review -CompanyId <GUID> -InvoiceId <GUID>`.
+`Review` hace login y **solo GET** sobre el comprobante existente,
+su XML `GENERATED` y el perfil fiscal de la sucursal. Valida
+coincidencia de ambiente/clave del comprobante y muestra únicamente
+en la consola privada del propietario: emisor, RUC, establecimiento,
+punto, matriz y dirección, comprador, identificación, fecha, resumen
+monetario, líneas, IVA, forma de pago y perfil declarado.
+El XML se procesa con lector seguro contra DTD/XXE.
+**No crea una copia del XML, no firma, no escribe registros,
+no transmite datos externos al SRI y no modifica secuencias.**
+
+**Precaución:** esa vista previa contiene datos fiscales privados.
+No copiar capturas, logs ni todo el texto a chats o Git. El propietario
+puede informar únicamente si los campos son correctos y, de no serlo,
+cuál campo conceptual requiere corrección.
+
+**Puntos de atención ya detectados al preparar la factura:**
+se ingresó solamente ciudad en la dirección fiscal, una descripción
+de servicio muy genérica y el mismo RUC del emisor como RUC de proveedor
+de software. No asumir validez sin contraste con el RUC y la prestación
+real. No firmar ni transmitir ese comprobante si alguno está errado;
+corregir primero mediante reconciliación de la factura y secuencia,
+sin duplicados ni alterar XML firmados. Tampoco asumir que la carga
+del PKCS12 prueba la autorización para firmar por el RUC.
+
+Tras revisión satisfactoria se permite solo `-Action Sign`
+(autoverificación criptográfica offline con huella pública),
+sin habilitar SRI aún. Cualquier `Submit` requiere autorización expresa,
+red exclusivamente de pruebas y confirmación manual de clave completa.
+
+**Pendiente de probar:** acción `Review` con la factura persistente
+en PowerShell 7 y prueba de firma con PKCS12 legítimo.
+Mantener las pruebas automatizadas ya aprobadas; no reconstruir el
+backend para ejecutar esta nueva acción cliente de solo lectura.
+
 ## Criterios de aceptación pendientes
 
 1. Ejecución en Windows: `./mvnw.cmd -Dtest=SriWorkflowIntegrationTest test`. Nueva prueba comprueba que dos facturas reutilizan el mismo paquete cifrado, y nueva prueba GET valida 200/403 sin secretos.
