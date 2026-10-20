@@ -157,6 +157,44 @@ importar PKCS12 local, firmar XML y comprobar huella pública. El envío oficial
 sigue pendiente de autorización explícita del usuario; ambiente productivo
 permanece bloqueado.
 
+## Primera preparación del emisor legítimo (19-10-2026)
+
+El propietario confirmó por consola, en la instalación **persistente**
+`facturacion-certification-local`, que `certification-environment.ps1
+-Action Start` inició PostgreSQL healthy y el backend de loopback 18081.
+`prepare-certification-invoice.ps1` finalizó con `PREPARADO` y reportó
+`CompanyId` y `InvoiceId` almacenados en un informe local privado de
+`%LOCALAPPDATA%/Facturacion/Certification/Preparation/`.
+
+**La factura permanece GENERATED, no está firmada ni enviada.** Los
+identificadores se conservan solo en el equipo del propietario; no se
+copian al repositorio, junto con el RUC, comprador, certificado y datos
+fiscales personales.
+
+**Antes de importación/firma oficial:** validar el XML GENERATED
+localmente contra el RUC y razón social, **dirección fiscal completa**
+(no solo ciudad), establecimiento y punto autorizados, RUC verdadero del
+proveedor de software, fecha, detalle y precio del servicio, forma de pago
+y tipo/código/tarifa de IVA efectivamente aplicable. La aceptación sintética
+anterior **no valida** estas afirmaciones fiscales reales. No transmitir
+un comprobante si hay datos incompletos. Si alguno está errado, no
+reescribir XML firmado ni duplicar un comprobante sin reconciliar
+secuencia e identificador original.
+
+El flujo aprobado de importación local es
+`sri-certification.ps1 -Action CertificateStatus`, luego
+`-Action Certificate` si está pendiente, luego `-Action Sign` con
+el mismo CompanyId/InvoiceId. El certificado debe estar fuera de Git,
+la contraseña se introduce solo localmente y se cifra por empresa.
+Antes de `Sign`, comprobar además vigencia, titularidad o
+representación del firmante autorizada para el RUC.
+
+**La conexión del ambiente de pruebas del SRI sigue deshabilitada**.
+Solo el propietario puede activar `-EnableCertificationNetwork`
+y después ejecutar `Submit` con confirmación explícita de clave, una
+vez que valide firma y datos. No se ha recibido respuesta de recepción
+ni autorización oficial.
+
 ## Criterios de aceptación pendientes
 
 1. Ejecución en Windows: `./mvnw.cmd -Dtest=SriWorkflowIntegrationTest test`. Nueva prueba comprueba que dos facturas reutilizan el mismo paquete cifrado, y nueva prueba GET valida 200/403 sin secretos.
