@@ -556,6 +556,52 @@ ejecutados en Windows con la factura real; la interacción con
 servicios externos no puede comprobarse desde GitHub ni se debe
 inventar resultado SRI.
 
+## Primer intento supervisado: confirmación incompleta y posterior HTTP 401 (20-10-2026)
+
+El propietario ejecutó en su instalación Windows el preflight antes de la
+primera transmisión autorizada. Evidencias **confirmadas por salida de
+PowerShell**: `InvoiceStatus` mostró `SIGNED`, ambiente `1`, `0`
+intentos, `processing iniciado=False`, `autorización=False`, tanto
+antes como después de reconstruir el backend persistente con
+`-EnableCertificationNetwork`. Se comprobaron tres banderas de
+contenedor: red de pruebas `true`, producción `false`, worker
+`false`; `/actuator/health=UP`. La firma volvió a superar el
+verificador criptográfico independiente.
+
+En `Submit` se introdujo **solo** la frase `EMITIR PRUEBAS`,
+**sin** la clave de acceso completa solicitada. El script rechazó
+la confirmación durante `single transmission preflight`: no
+llegó a ejecutar `POST /process`; por consiguiente **no se
+transmitió ese comprobante por esa acción**. No copiar la clave
+completa del comprobante a documentación ni a chats.
+
+La siguiente ejecución `InvoiceStatus` falló en
+`backend login` con **HTTP 401**. Esto es un rechazo
+de autenticación local, **no** una respuesta SOAP ni una
+autorización/rechazo tributario del SRI. El backend distingue
+credenciales inválidas (`401`) de exceso de intentos (`429`);
+no recomendar contraseñas por chat ni intentos repetitivos.
+
+El CLI se corrigió para no afirmar falsamente que nunca se
+envió nada tras una excepción: durante
+`one-time SRI test submission` debe considerar el resultado
+**indeterminado**, prohibir repetir `Submit`, y consultar
+el estado y la autorización. Para el error ocurrido antes del
+POST, informa explícitamente que no se solicitó recepción.
+También se distingue una firma que pudo persistirse cuando
+falle la posterior verificación offline.
+
+**Procedimiento siguiente:** actualizar script con `git pull`
+(sin reconstruir backend), verificar la salud HTTP y realizar
+un solo `InvoiceStatus` con credenciales conocidas y correctas.
+Si devuelve `SIGNED`, ambiente 1, 0 intentos y
+`processing iniciado=False`, puede retomarse la
+única transmisión autorizada mediante la confirmación local
+completa y exacta. Si persiste 401, detener intentos y estudiar
+la cuenta a través de la administración legítima sin alterar
+certificado, claves, usuarios ni secuencias.
+No crear ni transmitir otra factura.
+
 ## Criterios de aceptación pendientes
 
 1. Ejecución en Windows: `./mvnw.cmd -Dtest=SriWorkflowIntegrationTest test`. Nueva prueba comprueba que dos facturas reutilizan el mismo paquete cifrado, y nueva prueba GET valida 200/403 sin secretos.
