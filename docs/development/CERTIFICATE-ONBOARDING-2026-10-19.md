@@ -276,6 +276,43 @@ nunca copiar cuerpo de error, clave o .p12 a Git/chat. Si
 `CONFIGURADO`, no repetir el PUT. El repositorio no puede probar con el
 PKCS12 real.
 
+## Regresión detectada en pruebas del nuevo contrato multipart (19-10-2026)
+
+En Windows, con el commit `4769628`, el propietario ejecutó
+`mvnw.cmd '-Dtest=Pkcs12SignerTest,SriWorkflowIntegrationTest' test`.
+Resultados **observados**, no inferidos:
+- `Pkcs12SignerTest`: 6 ejecutadas, **6 PASS**.
+- `SriWorkflowIntegrationTest`: 32 ejecutadas, 31 PASS,
+  1 FAIL, 0 errores del runner. Maven: 38 pruebas, 1 fallo total.
+- Flyway validó y aplicó correctamente V1–V20 a PostgreSQL de
+  Testcontainers. La base `facturacion-certification-local`
+  permaneció fuera de esta ejecución.
+- Caso fallido: `invoiceOperatorCannotReplaceCompanyCertificateOrFiscalConfiguration`.
+  El test antiguo mandaba la contraseña como `MockMultipartFile`.
+  Tras cambiar el contrato de la API a campo de formulario
+  `@RequestParam("password")`, Spring intenta convertir un archivo
+  a texto y responde 500 antes de ejecutar la comprobación del permiso.
+  No se evidenció un defecto de la clave PKCS12 real en esta prueba.
+- Corrección: enviar `.param("password","synthetic")` en la prueba
+  de permisos igual que en la prueba HTTP positiva y en el formulario
+  de PowerShell; conservar la expectativa `403` para un usuario
+  sin `sri:configure`.
+
+**Validación pendiente de la corrección:** ejecutar solo
+`mvnw.cmd '-Dtest=SriWorkflowIntegrationTest' test` y esperar
+**32 pruebas sin fallos** y `BUILD SUCCESS`; no repetir los seis
+tests de `Pkcs12SignerTest` que ya pasaron. No reconstruir ni
+reiniciar todavía el backend persistente si Maven falla.
+
+El HTTP 400 observado **antes** de este test durante el intento de
+importación del certificado legítimo sigue sin causa confirmada.
+Después del PASS, reconstruir solo el backend persistente mediante
+`certification-environment.ps1 -Action Start` (sin habilitar red);
+consultar `CertificateStatus` y, solo si resulta `PENDIENTE`,
+realizar un único nuevo intento de importación para obtener
+`X-Sri-Certificate-Stage` saneado. No exponer archivos,
+contraseñas, cuerpos HTTP ni tokens; no emitir otra factura.
+
 ## Criterios de aceptación pendientes
 
 1. Ejecución en Windows: `./mvnw.cmd -Dtest=SriWorkflowIntegrationTest test`. Nueva prueba comprueba que dos facturas reutilizan el mismo paquete cifrado, y nueva prueba GET valida 200/403 sin secretos.
