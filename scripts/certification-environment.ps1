@@ -12,7 +12,7 @@ $appPort=if($AcceptanceId){18881}else{18081}
 $dbPort=if($AcceptanceId){55451}else{55441}
 $directory=if($AcceptanceId){Join-Path $root "target/certification-$AcceptanceId"}else{Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Facturacion/Certification'}
 $store=Join-Path $directory 'secrets.clixml'
-$names=@('DB_NAME','DB_USERNAME','DB_PASSWORD','DB_PORT','APP_PORT','APP_BOOTSTRAP_ENABLED','APP_BOOTSTRAP_EMAIL','APP_BOOTSTRAP_NAME','APP_BOOTSTRAP_PASSWORD','SRI_ENCRYPTION_KEY','SRI_NETWORK_ENABLED','SRI_PRODUCTION_ENABLED','SRI_WORKER_ENABLED')
+$names=@('DB_NAME','DB_USERNAME','DB_PASSWORD','DB_PORT','APP_PORT','APP_BOOTSTRAP_ENABLED','APP_BOOTSTRAP_EMAIL','APP_BOOTSTRAP_NAME','APP_BOOTSTRAP_PASSWORD','SRI_ENCRYPTION_KEY','SRI_NETWORK_ENABLED','SRI_PRODUCTION_ENABLED','SRI_WORKER_ENABLED','APP_CORS_ALLOWED_ORIGINS')
 $saved=@{}
 foreach($name in $names){$saved[$name]=[Environment]::GetEnvironmentVariable($name,'Process')}
 function Plain($secret){[System.Net.NetworkCredential]::new('', $secret).Password}
@@ -66,6 +66,9 @@ try {
     $env:SRI_ENCRYPTION_KEY=Plain $config.EncryptionKey
     $env:SRI_NETWORK_ENABLED=$EnableCertificationNetwork.IsPresent.ToString().ToLowerInvariant()
     $env:SRI_PRODUCTION_ENABLED='false';$env:SRI_WORKER_ENABLED='false'
+    # Only allow the two exact Vite development origins on the local certification API.
+    # Browser origins differ between localhost and 127.0.0.1, even on one machine.
+    $env:APP_CORS_ALLOWED_ORIGINS='http://localhost:5173,http://127.0.0.1:5173'
     switch($Action) {
         'Start' {
             Compose up -d postgres
