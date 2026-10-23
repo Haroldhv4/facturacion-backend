@@ -37,13 +37,79 @@ class SriWorkflowIntegrationTest extends CommercialTestSupport {
   when(gateway.authorize(anyInt(),anyString())).thenReturn(new SriGateway.Reply("PENDING","<RespuestaAutorizacionComprobante><numeroComprobantes>0</numeroComprobantes></RespuestaAutorizacionComprobante>"));
  }
  Issue issue(){return new Issue(UUID.randomUUID(),sale,1,method);}
+ @Test void storedSigningCertificateIsReusedAcrossTwoInvoices(){
+  byte[] before=db.queryForObject("SELECT encrypted_bundle FROM app.sri_certificates WHERE company_id=?",byte[].class,company);
+  var first=sri.issue(company,issue());
+  assertEquals("SIGNED",sri.sign(company,first.id()).status());
+  var secondSale=documents.create(company,request(Kind.SALE,"1")).id();
+  documents.confirm(company,secondSale,new Action(UUID.randomUUID()));
+  var second=sri.issue(company,new Issue(UUID.randomUUID(),secondSale,1,method));
+  assertEquals("SIGNED",sri.sign(company,second.id()).status());
+  assertNotEquals(first.id(),second.id());
+  assertArrayEquals(before,db.queryForObject("SELECT encrypted_bundle FROM app.sri_certificates WHERE company_id=?",byte[].class,company));
+  assertTrue(sri.certificateStatus(company).configured());
+  verify(signer,times(3)).sign(anyString(),any(byte[].class),any(char[].class)); // 1 enrolment, 2 invoice signatures
+ }
+ @Test void certificateStatusIsPrivateAndDoesNotExposeSigningMaterial()throws Exception{
+  var uri="/api/v1/companies/"+company+"/sri/certificate/status";
+  // MockMvc can clear the thread-local SecurityContext. Verify subsequent
+  // protected operations via authenticated HTTP instead of calling the service directly.
+  mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(uri).header("Authorization",bearer))
+   .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
+   .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("Cache-Control","no-store"))
+   .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.configured").value(true))
+   .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.password").doesNotExist())
+   .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.encryptedBundle").doesNotExist());
+  db.update("DELETE FROM app.sri_certificates WHERE company_id=?",company);
+  mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(uri).header("Authorization",bearer))
+   .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
+   .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.configured").value(false));
+  db.update("DELETE FROM app.company_user_roles WHERE user_id=? AND company_id=?",actor,company);
+  grants.assignRole(actor,company,grants.role("SRI_OPERATOR").orElseThrow());
+  mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(uri).header("Authorization",bearer))
+   .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isForbidden());
+ }
+ @Test void certificateUploadAcceptsMultipartTextPassword()throws Exception{
+  String route="/api/v1/companies/"+company+"/sri/certificate";
+  mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(route)
+       .file(new org.springframework.mock.web.MockMultipartFile(
+           "file","fixture.p12","application/x-pkcs12",new byte[]{5,6,7}))
+       .param("password","synthetic-only")
+       .with(request->{request.setMethod("PUT");return request;})
+       .header("Authorization",bearer))
+   .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isNoContent());
+  mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(route+"/status")
+       .header("Authorization",bearer))
+   .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
+   .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.configured").value(true));
+ }
+ @Test void certificateValidationErrorReturnsOnlyWhitelistedStage()throws Exception{
+  String route="/api/v1/companies/"+company+"/sri/certificate";
+  when(signer.sign(anyString(),any(byte[].class),any(char[].class))).thenThrow(
+      new ec.com.prograwebs.facturacion.sri.domain.CertificateValidationException(
+        ec.com.prograwebs.facturacion.sri.domain.CertificateValidationException.Phase.PKCS12_OPEN));
+  String response=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(route)
+       .file(new org.springframework.mock.web.MockMultipartFile(
+           "file","fixture.p12","application/x-pkcs12",new byte[]{5,6,7}))
+       .param("password","synthetic-only")
+       .with(request->{request.setMethod("PUT");return request;})
+       .header("Authorization",bearer))
+   .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isBadRequest())
+   .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+       .string("X-Sri-Certificate-Stage","PKCS12_OPEN"))
+   .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+       .string("Cache-Control","no-store")).andReturn().getResponse().getContentAsString();
+  assertFalse(response.contains("synthetic-only"));
+  assertFalse(response.contains("fixture.p12"));
+  assertFalse(response.contains("java.security"));
+ }
  @Test void invoiceOperatorCannotReplaceCompanyCertificateOrFiscalConfiguration()throws Exception{
   var invoice=sri.issue(company,issue());byte[] bundle=db.queryForObject("SELECT encrypted_bundle FROM app.sri_certificates WHERE company_id=?",byte[].class,company);
   db.update("DELETE FROM app.company_user_roles WHERE user_id=? AND company_id=?",actor,company);grants.assignRole(actor,company,grants.role("SRI_OPERATOR").orElseThrow());grants.assignBranch(actor,company,branch);
   assertFalse(grants.hasPermission(actor,company,"sri:configure"));assertEquals("SIGNED",sri.sign(company,invoice.id()).status());
   assertThrows(org.springframework.security.access.AccessDeniedException.class,()->sri.configure(company,branch,new Config(1,"002","Quito","Quito",false,"1792146739001",FiscalProfile.GENERAL_NON_SPECIAL_NON_WITHHOLDING,LocalDate.now(),null)));
   assertThrows(org.springframework.security.access.AccessDeniedException.class,()->sri.certificate(company,new byte[]{4},"synthetic".toCharArray()));
-  mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/v1/companies/"+company+"/sri/certificate").file(new org.springframework.mock.web.MockMultipartFile("file","synthetic.p12","application/octet-stream",new byte[]{4})).file(new org.springframework.mock.web.MockMultipartFile("password","","text/plain","synthetic".getBytes(java.nio.charset.StandardCharsets.UTF_8))).with(request->{request.setMethod("PUT");return request;}).header("Authorization",bearer)).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isForbidden());
+  mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/v1/companies/"+company+"/sri/certificate").file(new org.springframework.mock.web.MockMultipartFile("file","synthetic.p12","application/octet-stream",new byte[]{4})).param("password","synthetic").with(request->{request.setMethod("PUT");return request;}).header("Authorization",bearer)).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isForbidden());
   assertArrayEquals(bundle,db.queryForObject("SELECT encrypted_bundle FROM app.sri_certificates WHERE company_id=?",byte[].class,company));
   authenticate();assertEquals("001",sri.configuration(company,branch,1).emissionPoint());
  }

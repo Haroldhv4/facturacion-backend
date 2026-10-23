@@ -1,6 +1,8 @@
 package ec.com.prograwebs.facturacion.sri.infrastructure;
 
 import ec.com.prograwebs.facturacion.sri.domain.XmlSigner;
+import ec.com.prograwebs.facturacion.sri.domain.CertificateValidationException;
+import ec.com.prograwebs.facturacion.sri.domain.CertificateValidationException.Phase;
 import java.io.ByteArrayInputStream;
 import java.security.*;
 import java.security.cert.X509Certificate;
@@ -19,20 +21,29 @@ import org.springframework.stereotype.Component;
 @Component public class Pkcs12Signer implements XmlSigner {
  private static final String XADES="http://uri.etsi.org/01903/v1.3.2#";
  @Override public String sign(String xml,byte[] pkcs12,char[] password){
+  Phase phase=Phase.PKCS12_OPEN;
   try{
    KeyStore store=KeyStore.getInstance("PKCS12");store.load(new ByteArrayInputStream(pkcs12),password);
+   phase=Phase.SIGNING_KEY;
    var aliases=Collections.list(store.aliases()).stream().filter(a->{try{return store.isKeyEntry(a);}catch(Exception e){return false;}}).toList();
    if(aliases.size()!=1)throw new IllegalArgumentException("Exactly one signing key required");
-   String alias=aliases.getFirst();var cert=(X509Certificate)store.getCertificate(alias);cert.checkValidity();
+   String alias=aliases.getFirst();var cert=(X509Certificate)store.getCertificate(alias);
+   phase=Phase.CERTIFICATE_VALIDITY;
+   cert.checkValidity();
+   phase=Phase.CERTIFICATE_CHAIN;
    var chain=store.getCertificateChain(alias);
    if(chain==null||chain.length==0)throw new IllegalArgumentException("Signing certificate chain required");
    for(int i=0;i<chain.length;i++){
     var current=(X509Certificate)chain[i];current.checkValidity();
     if(i+1<chain.length){var parent=(X509Certificate)chain[i+1];if(!current.getIssuerX500Principal().equals(parent.getSubjectX500Principal()))throw new IllegalArgumentException("Invalid certificate chain");current.verify(parent.getPublicKey());}
    }
+   phase=Phase.KEY_ALGORITHM;
    if(!(cert.getPublicKey() instanceof RSAPublicKey rsa)||rsa.getModulus().bitLength()<2048)throw new IllegalArgumentException("RSA 2048 or stronger required");
    boolean[] usage=cert.getKeyUsage();if(usage!=null&&!usage[0]&&!usage[1])throw new IllegalArgumentException("Certificate cannot sign");
-   var privateKey=(PrivateKey)store.getKey(alias,password);var d=SecureXml.parse(xml);var root=d.getDocumentElement();
+   phase=Phase.SIGNING_KEY;
+   var privateKey=(PrivateKey)store.getKey(alias,password);
+   phase=Phase.XML_SIGNATURE;
+   var d=SecureXml.parse(xml);var root=d.getDocumentElement();
    if(!root.getAttribute("id").equals("comprobante")||d.getElementsByTagNameNS(XMLSignature.XMLNS,"Signature").getLength()!=0)throw new IllegalArgumentException("Unsigned comprobante required");
    root.setIdAttribute("id",true);
    var f=XMLSignatureFactory.getInstance("DOM");String suffix=UUID.randomUUID().toString();String signatureId="Signature-"+suffix,propertiesId="Properties-"+suffix,keyId="Certificate-"+suffix,referenceId="Document-"+suffix;
@@ -59,9 +70,10 @@ import org.springframework.stereotype.Component;
    var signature=f.newXMLSignature(info,keyInfo,List.of(f.newXMLObject(List.of(new DOMStructure(qualifying)),null,null,null)),signatureId,null);
    var context=new DOMSignContext(privateKey,root);context.setDefaultNamespacePrefix("ds");context.setIdAttributeNS(properties,null,"Id");signature.sign(context);
    String result=SecureXml.serialize(d);
+   phase=Phase.SIGNATURE_SELF_CHECK;
    SignatureVerifier.verify(result,cert.getPublicKey());
    return result;
-  }catch(Exception e){throw new IllegalArgumentException("Cannot sign with supplied certificate");}
+  }catch(Exception e){throw new CertificateValidationException(phase);}
  }
  private static Element element(Element parent,String ns,String name,String text){var e=parent.getOwnerDocument().createElementNS(ns,name);if(text!=null)e.setTextContent(text);parent.appendChild(e);return e;}
  private static String unsignedBase64(java.math.BigInteger value){byte[] bytes=value.toByteArray();if(bytes[0]==0)bytes=Arrays.copyOfRange(bytes,1,bytes.length);return Base64.getEncoder().encodeToString(bytes);}

@@ -27,6 +27,7 @@ import java.time.OffsetDateTime;
    operations.audit(actor,company,null,"sri.certificate.replace",company,Map.of("configured",true));
   }catch(IOException e){throw new IllegalStateException("Cannot store certificate");}finally{Arrays.fill(password,'\0');Arrays.fill(bytes,(byte)0);}
  }
+ @Transactional(readOnly=true) public CertificateStatus certificateStatus(UUID company){companies.require(company,"sri:configure");return new CertificateStatus(repo.hasCertificate(company));}
  public Invoice issue(UUID company,Issue r){
   var sale=documents.get(company,r.saleId(),true);UUID actor=access.require(company,sale.branchId(),"sri:write");
   UUID previous=operations.reserve(company,r.requestId(),"sri.issue",r);if(previous!=null)return repo.get(company,previous,false);

@@ -1,5 +1,26 @@
 # Scrum — estado vigente
 
+## Sprint G — Onboarding de certificado por empresa (propuesto, 2026-10-19)
+
+**Historia:** como administrador quiero registrar el archivo .p12 y su contraseña una sola vez
+y que las siguientes facturas reutilicen la firma cifrada sin volver a pedirla.
+
+**Incremento preparado:** GET privado certificate/status protegido por sri:configure,
+script de consulta/alta/reemplazo confirmado y reutilización sin copiar el certificado,
+corrección de fechas en preparación de factura y pruebas de permisos/2 facturas.
+La aceptación sintética del asistente *antes de estos cambios* está aprobada; las nuevas
+regresiones requieren ejecución en Windows. Consulte
+[CERTIFICATE-ONBOARDING-2026-10-19.md](CERTIFICATE-ONBOARDING-2026-10-19.md).
+
+**Dependencias:** frontend PR #2 apilado sobre su PR #1. Homologación SRI real, certificado
+legítimo y RUC autorizado siguen bajo aprobación/operación del propietario. Sin pruebas
+nuevas PASS no se cierra este sprint ni se declara listo para producción.
+
+**Criterios de salida:** suite Java focalizada, aceptación sintética de fecha incorrecta,
+instalación persistente conservando secretos/volumen, importación y firma offline legítima,
+evidencia oficial SRI de aceptación/rechazo sin compartir datos personales.
+
+
 ## Dependencias y ciclo de vida Windows verificados (E/F), 2026-10-19
 
 [Auditoría de dependencias](../security/DEPENDENCIES-2026-10-19.md): parches Jackson

@@ -39,6 +39,24 @@ public class ApiExceptionHandler {
         return response(HttpStatus.CONFLICT,"Operation conflicts with existing data",request,null);
     }
 
+    @ExceptionHandler(ec.com.prograwebs.facturacion.sri.domain.CertificateValidationException.class)
+    ResponseEntity<ApiError> handleCertificate(
+            ec.com.prograwebs.facturacion.sri.domain.CertificateValidationException ex,
+            HttpServletRequest request) {
+        // A whitelist enum is safe to expose; never return raw provider errors,
+        // certificate subjects, path, alias or supplied password.
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .header("Cache-Control", "no-store")
+                .header("X-Sri-Certificate-Stage", ex.phase().name())
+                .body(new ApiError(
+                        OffsetDateTime.now(ZoneOffset.UTC),
+                        400,
+                        "Bad Request",
+                        "Signing certificate could not be validated",
+                        request.getRequestURI(),
+                        null));
+    }
+
     @ExceptionHandler({IllegalArgumentException.class,
         org.springframework.http.converter.HttpMessageNotReadableException.class,
         org.springframework.web.bind.MissingServletRequestParameterException.class,

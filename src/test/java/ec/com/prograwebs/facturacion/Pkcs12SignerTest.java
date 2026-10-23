@@ -32,8 +32,14 @@ class Pkcs12SignerTest {
   assertTrue(valid(xml));assertFalse(valid(xml.replace("original","changed")));
  }
  @Test void wrongPasswordIsRejectedWithoutExposingSecret(){
-  var e=assertThrows(IllegalArgumentException.class,()->new Pkcs12Signer().sign("<factura id=\"comprobante\"/>",certificate,"wrong-password".toCharArray()));
+  var e=assertThrows(ec.com.prograwebs.facturacion.sri.domain.CertificateValidationException.class,
+      ()->new Pkcs12Signer().sign("<factura id=\"comprobante\"/>",certificate,"wrong-password".toCharArray()));
+  assertEquals(ec.com.prograwebs.facturacion.sri.domain.CertificateValidationException.Phase.PKCS12_OPEN,e.phase());
   assertFalse(e.getMessage().contains("wrong-password"));
+ }
+ @Test void syntheticCertificateCanSignTheMinimalImportProbe(){
+  var signed=new Pkcs12Signer().sign("<factura id=\"comprobante\"/>",certificate,PASSWORD);
+  assertDoesNotThrow(()->SignatureVerifier.verify(signed,publicKey));
  }
  @Test void verifierRejectsUnsupportedTransformAndSignedWhitespaceChanges(){
   String signed=new Pkcs12Signer().sign("<factura id=\"comprobante\"><value>original</value></factura>",certificate,PASSWORD);
