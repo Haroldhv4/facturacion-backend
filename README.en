@@ -1,0 +1,15 @@
+Electronic Invoicing Backend (Ecuador)
+
+Multi-company / multi-branch ERP backend for Ecuador, with domestic electronic invoicing for the SRI (Servicio de Rentas Internas). Status: under active development, not production-ready. There is no tax homologation yet.
+
+Stack: Java 25, Spring Boot 4.1.1, Maven, PostgreSQL 18, Flyway, JPA/Hibernate (ddl-auto=validate), Spring Security, Testcontainers, JaCoCo, OpenAPI/Swagger.
+
+Implemented modules: organization and security (company-scoped roles), customers, catalog, inventory, suppliers, purchases/receipts, quotes/orders/sales, payments, reports, and offline domestic SRI invoices.
+
+Why this project exists: small and mid-size businesses in Ecuador have very few open, auditable options for electronic invoicing and ERP. This project aims to provide a documented, tested and self-hostable foundation that developers and accountants can inspect, run and extend.
+
+Quick start: see "Instalación desde cero" below (PowerShell + Docker). Run the full suite with ./mvnw clean test verify (Docker required for Testcontainers).
+
+Contributing: see CONTRIBUTING.md. Security reports: see SECURITY.md. Spanish is the primary documentation language; English issues and PRs are welcome.
+
+License: see LICENSE.
